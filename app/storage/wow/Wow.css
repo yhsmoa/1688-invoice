@@ -224,7 +224,16 @@
   white-space: nowrap;
 }
 
-/* 기호(▣ · Ⓜ)는 기호 글꼴에 있다 — 글꼴마다 크기가 작게 나와 본문보다 키운다 */
+/* 마킹번호 배지 — 검은 바탕 흰 글씨 (마킹라벨 · 서류의 검은 순서 배지와 같은 느낌) */
+.wow-mark-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+}
+
+/* 마대 기호(Ⓜ)는 기호 글꼴에 있다 — 글꼴마다 크기가 작게 나와 본문보다 키운다 */
 .wow-mark-sym {
   color: #374151;
   font-family: 'Segoe UI Symbol', 'Cambria Math', 'Noto Sans Symbols 2', 'Noto Sans Math', sans-serif;
@@ -293,14 +302,12 @@
   transform: rotate(90deg);
 }
 
+/* 사업자 코드 — 배지 없이 굵은 글자만 (검은 배지는 마킹번호가 쓴다) */
 .wow-user {
   display: inline-block;
   margin-right: 6px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #111827;
-  color: #ffffff;
-  font-size: 11px;
+  color: #374151;
+  font-size: 12px;
   font-weight: 800;
 }
 

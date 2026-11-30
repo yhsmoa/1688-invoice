@@ -11,7 +11,8 @@ import ProductCell from './ProductCell';
 // WowTable — 와우출고 한 단계의 박스 목록 (클로드 디자인 캔버스 "와우출고 화면 디자인")
 //
 //   보드(카드) 하나 = 박스 하나. 단, 같은 마대에 담긴 박스는 한 보드로 묶는다 (마대 하나에 마킹번호 하나 — 합포장 방식)
-//     맨 앞 칸: ▣ 마킹번호(박스) · Ⓜ 마킹번호(마대, 그 아래 "마대 n · 박스 n개") — 마대가 묶은 박스들 옆에 한 번만
+//     맨 앞 칸: 마킹번호 배지(박스) · Ⓜ 마킹번호 배지(마대, 그 아래 "마대 n · 박스 n개") — 마대가 묶은 박스들 옆에 한 번만
+//               기호는 마대에만 붙인다 — 박스가 보통이라 표시가 없어도 되고, 마대만 눈에 띄면 된다
 //               마대의 마킹번호는 출고준비 때 붙으므로 그 전에는 "Ⓜ 마대 n". 탭에 마킹번호 · 마대가 하나도 없으면 칸을 뺀다
 //               옛 방식(발주서마다 마킹번호)의 박스는 마킹번호가 같아도 묶지 않는다 — 묶는 기준은 마대뿐
 //   박스마다 처음엔 머리줄(요약)만 보이고, 머리줄을 누르면 상품 표가 펼쳐진다
@@ -56,9 +57,9 @@ interface WowTableProps {
 /** 입고예정일 'YYYY-MM-DD' → '11/23' */
 const shortDate = (ymd: string) => { const [, m, d] = ymd.split('-'); return `${Number(m)}/${Number(d)}`; };
 
-/** 맨 앞 칸의 기호 — 그림 문자(이모지)가 아닌 글자 기호라 글자색 · 크기를 그대로 따른다 */
-//   마대 = Ⓜ — 마킹라벨에서 마대가 순서 자리에 찍는 'M' 과 같다 (utils/wowMarkingLabels.ts). 뒤의 \uFE0E = 그림 문자로 바꾸지 말고 글자로 보이라는 표시
-const MARK_SYMBOL = { box: '▣', bag: 'Ⓜ\uFE0E' } as const;
+/** 마대 기호 — 그림 문자(이모지)가 아닌 글자 기호라 글자색 · 크기를 그대로 따른다 */
+//   Ⓜ = 마킹라벨에서 마대가 순서 자리에 찍는 'M' 과 같다 (utils/wowMarkingLabels.ts). 뒤의 \uFE0E = 그림 문자로 바꾸지 말고 글자로 보이라는 표시
+const BAG_SYMBOL = 'Ⓜ\uFE0E';
 
 /** 보드 = 화면의 카드 하나. 같은 마대의 박스는 한 보드로 묶고(마대 하나 = 마킹번호 하나), 그 밖의 박스는 박스마다 한 보드 */
 interface WowBoard {
@@ -227,7 +228,7 @@ const WowTable: React.FC<WowTableProps> = ({
     return null;
   };
 
-  // ── 맨 앞 칸: 기호 + 마킹번호 (마대는 박스 여럿을 묶어 한 번만) ──
+  // ── 맨 앞 칸: 마킹번호 배지 (마대는 Ⓜ 를 앞에 붙이고, 박스 여럿을 묶어 한 번만) ──
   const renderMarkCell = (g: WowBoard) => {
     const head = g.boxes[0].lines[0];
     if (g.bagNo === null) {
@@ -235,7 +236,7 @@ const WowTable: React.FC<WowTableProps> = ({
         <div className="wow-board-mark">
           {head.box_code && (
             <span className="wow-mark-code" title={t('storage.wow.markBox')}>
-              <span className="wow-mark-sym" aria-hidden="true">{MARK_SYMBOL.box}</span>{head.box_code}
+              <span className="wow-mark-badge">{head.box_code}</span>
             </span>
           )}
         </div>
@@ -246,8 +247,8 @@ const WowTable: React.FC<WowTableProps> = ({
     return (
       <div className="wow-board-mark is-bag">
         <span className="wow-mark-code" title={t('storage.wow.markBag')}>
-          <span className="wow-mark-sym" aria-hidden="true">{MARK_SYMBOL.bag}</span>
-          {code ?? t('storage.wow.bag', { no: g.bagNo })}
+          <span className="wow-mark-sym" aria-hidden="true">{BAG_SYMBOL}</span>
+          {code ? <span className="wow-mark-badge">{code}</span> : t('storage.wow.bag', { no: g.bagNo })}
         </span>
         <span className="wow-mark-sub">
           {code && <>{t('storage.wow.bag', { no: g.bagNo })} · </>}
