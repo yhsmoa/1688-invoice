@@ -172,6 +172,74 @@
   overflow: hidden;
 }
 
+/* ── 보드(카드) = 맨 앞 마킹번호 칸 + 박스 목록. 같은 마대의 박스는 한 보드에 위아래로 이어진다 ── */
+.wow-board {
+  display: flex;
+  background: #ffffff;
+  border: 1px solid #e3e6eb;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.wow-board-boxes {
+  flex: 1;
+  min-width: 0;
+}
+
+.wow-board .wow-box {
+  border: 0;
+  border-radius: 0;
+}
+
+.wow-board .wow-box + .wow-box {
+  border-top: 1px solid #e3e6eb;
+}
+
+/* 마킹번호 칸 — 머리줄과 같은 높이에 맞춰 위쪽 정렬 (펼쳐도 제자리) */
+.wow-board-mark {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 150px;
+  padding: 18px 14px 12px 16px;
+  background: #fbfbfc;
+  border-right: 1px solid #eef0f3;
+}
+
+.wow-board-mark.is-bag {
+  background: #f3f4f6;
+  border-right-color: #e3e6eb;
+}
+
+.wow-mark-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #111827;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 기호(▣ · Ⓜ)는 기호 글꼴에 있다 — 글꼴마다 크기가 작게 나와 본문보다 키운다 */
+.wow-mark-sym {
+  color: #374151;
+  font-family: 'Segoe UI Symbol', 'Cambria Math', 'Noto Sans Symbols 2', 'Noto Sans Math', sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.wow-mark-sub {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ── 머리줄: 박스 정보 · 서류 · 담당 · 버튼 ── */
 .wow-box-head {
   display: flex;
@@ -635,12 +703,6 @@
 }
 
 /* 마대 — 색 대신 굵은 글씨로만 구분한다 */
-.wow-mark.is-bag {
-  border-color: #d1d5db;
-  background: #ffffff;
-  color: #111827;
-}
-
 /* ============================================================
    [순서지정] · [합포장] 창 (storage-modal 안)
    ============================================================ */
@@ -802,6 +864,25 @@
 
   .wow-box {
     overflow-x: auto;
+  }
+
+  /* 좁은 화면: 마킹번호 칸을 보드 위쪽 한 줄로 */
+  .wow-board {
+    flex-direction: column;
+  }
+
+  .wow-board-mark {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    padding: 10px 16px;
+    border-right: 0;
+    border-bottom: 1px solid #eef0f3;
+  }
+
+  .wow-board-mark:empty {
+    display: none;
   }
 
   .wow-lines {

@@ -10,9 +10,13 @@ import ProductCell from './ProductCell';
 // ============================================================
 // WowTable — 와우출고 한 단계의 박스 목록 (클로드 디자인 캔버스 "와우출고 화면 디자인")
 //
-//   박스마다 카드 하나 — 처음엔 머리줄(요약)만 보이고, 머리줄을 누르면 상품 표가 펼쳐진다
+//   보드(카드) 하나 = 박스 하나. 단, 같은 마대에 담긴 박스는 한 보드로 묶는다 (마대 하나에 마킹번호 하나 — 합포장 방식)
+//     맨 앞 칸: ▣ 마킹번호(박스) · Ⓜ 마킹번호(마대, 그 아래 "마대 n · 박스 n개") — 마대가 묶은 박스들 옆에 한 번만
+//               마대의 마킹번호는 출고준비 때 붙으므로 그 전에는 "Ⓜ 마대 n". 탭에 마킹번호 · 마대가 하나도 없으면 칸을 뺀다
+//               옛 방식(발주서마다 마킹번호)의 박스는 마킹번호가 같아도 묶지 않는다 — 묶는 기준은 마대뿐
+//   박스마다 처음엔 머리줄(요약)만 보이고, 머리줄을 누르면 상품 표가 펼쳐진다
 //     머리줄: ☐ · 펼침 · (순서) · 사업자 · 입고예정일 · 발주번호-박스 · 센터 · 박스 크기 · 상품 n종 · 요청 n · 담음 n
-//             · (라벨 출력됨 | 마대 n | 마킹번호) | 담당(또는 출고) | 버튼 | 서류 2종
+//             · (라벨 출력됨) | 담당(또는 출고) | 버튼 | 서류 2종
 //       요청 · 담음 = 그 박스 줄들의 합계 (담음은 작업완료 이후 — 요청보다 적으면 빨강, 같으면 초록)
 //       체크박스: 표 위 버튼(라벨출력 · 서류 받기 · 택배엑셀 · 합포장 취소 · 출고준비완료 · 마킹라벨)의 대상을 고른다
 //       서류 버튼(부착문서 · 동봉문서)은 맨 오른쪽 — 첨부되면 활성(누르면 열림), 아직이면 비활성
@@ -52,6 +56,39 @@ interface WowTableProps {
 /** 입고예정일 'YYYY-MM-DD' → '11/23' */
 const shortDate = (ymd: string) => { const [, m, d] = ymd.split('-'); return `${Number(m)}/${Number(d)}`; };
 
+/** 맨 앞 칸의 기호 — 그림 문자(이모지)가 아닌 글자 기호라 글자색 · 크기를 그대로 따른다 */
+//   마대 = Ⓜ — 마킹라벨에서 마대가 순서 자리에 찍는 'M' 과 같다 (utils/wowMarkingLabels.ts). 뒤의 \uFE0E = 그림 문자로 바꾸지 말고 글자로 보이라는 표시
+const MARK_SYMBOL = { box: '▣', bag: 'Ⓜ\uFE0E' } as const;
+
+/** 보드 = 화면의 카드 하나. 같은 마대의 박스는 한 보드로 묶고(마대 하나 = 마킹번호 하나), 그 밖의 박스는 박스마다 한 보드 */
+interface WowBoard {
+  key: string;
+  bagNo: number | null;
+  boxes: WowBox[];
+}
+
+/** 박스 순서를 지키며 묶는다 — 마대 보드는 그 마대의 첫 박스 자리에 놓인다 */
+function groupBoards(boxes: WowBox[]): WowBoard[] {
+  const out: WowBoard[] = [];
+  const byBag = new Map<string, WowBoard>();
+  for (const box of boxes) {
+    const { bag_id, bag_no } = box.lines[0];
+    if (!bag_id || bag_no === null) {
+      out.push({ key: box.id, bagNo: null, boxes: [box] });
+      continue;
+    }
+    const board = byBag.get(bag_id);
+    if (board) {
+      board.boxes.push(box);
+      continue;
+    }
+    const created: WowBoard = { key: `bag:${bag_id}`, bagNo: bag_no, boxes: [box] };
+    byBag.set(bag_id, created);
+    out.push(created);
+  }
+  return out;
+}
+
 // ── 아이콘 (선 아이콘, 글자색을 따른다) ──
 const Icon: React.FC<{ d: string; size?: number; width?: number }> = ({ d, size = 13, width = 2 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width}
@@ -67,7 +104,6 @@ const ICON = {
   truck: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM17 19.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z',
   check: 'm5 12 5 5L20 7',
   tag: 'M3 12V4h8l10 10-8 8zM7.5 8.5h.01',
-  sack: 'M8 3h8l-2 4h-4zM10 7c-4 2-6 6-6 10a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4c0-4-2-8-6-10',
   arrow: 'M5 12h14M13 6l6 6-6 6',
   alert: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16h.01',
   chevron: 'm9 6 6 6-6 6',
@@ -191,120 +227,150 @@ const WowTable: React.FC<WowTableProps> = ({
     return null;
   };
 
-  // ── 단계 표시: 라벨 출력됨 · 마대 · 마킹번호 (마대에 담지 않은 박스는 표시가 없다 — 박스 그대로 나간다) ──
-  const renderMarks = (head: WowLine) => (
-    <>
-      {stage === 'new' && head.label_printed_at && (
-        <span className="wow-mark" title={formatDateTime(head.label_printed_at)}>
-          <Icon d={ICON.tag} />{t('storage.wow.labelPrinted')}
+  // ── 맨 앞 칸: 기호 + 마킹번호 (마대는 박스 여럿을 묶어 한 번만) ──
+  const renderMarkCell = (g: WowBoard) => {
+    const head = g.boxes[0].lines[0];
+    if (g.bagNo === null) {
+      return (
+        <div className="wow-board-mark">
+          {head.box_code && (
+            <span className="wow-mark-code" title={t('storage.wow.markBox')}>
+              <span className="wow-mark-sym" aria-hidden="true">{MARK_SYMBOL.box}</span>{head.box_code}
+            </span>
+          )}
+        </div>
+      );
+    }
+    // 마대 마킹번호는 출고준비 때 붙는다 — 그 전(합포장)에는 마대 번호를 대신 보인다
+    const code = g.boxes.map((b) => b.lines[0].box_code).find(Boolean);
+    return (
+      <div className="wow-board-mark is-bag">
+        <span className="wow-mark-code" title={t('storage.wow.markBag')}>
+          <span className="wow-mark-sym" aria-hidden="true">{MARK_SYMBOL.bag}</span>
+          {code ?? t('storage.wow.bag', { no: g.bagNo })}
         </span>
-      )}
-      {head.bag_no !== null && (
-        <span className="wow-mark is-bag"><Icon d={ICON.sack} />{t('storage.wow.bag', { no: head.bag_no })}</span>
-      )}
-      {head.box_code && <span className="wow-picked-box">{head.box_code}</span>}
-    </>
-  );
+        <span className="wow-mark-sub">
+          {code && <>{t('storage.wow.bag', { no: g.bagNo })} · </>}
+          {t('storage.wow.bagBoxes', { count: g.boxes.length })}
+        </span>
+      </div>
+    );
+  };
+
+  // ── 마킹번호 칸은 이 탭에 마킹번호나 마대가 하나라도 있을 때만 (없으면 빈 칸만 차지한다) ──
+  const boards = groupBoards(boxes);
+  const showMark = boards.some((g) => g.bagNo !== null || g.boxes[0].lines[0].box_code);
+
+  const renderBox = (box: WowBox) => {
+    const head = box.lines[0];
+    const totalQty = box.lines.reduce((s, l) => s + l.qty, 0);
+    const pickedQty = box.lines.reduce((s, l) => s + (l.picked_qty ?? 0), 0);
+    const kinds = new Set(box.lines.map((l) => l.product_id)).size;
+    const open = expandedIds.has(box.id);
+    return (
+      <section key={box.id} className={`wow-box ${open ? 'is-open' : ''}`}>
+        {/* ── 박스 머리줄(요약) — 누르면 상품 표를 펼친다. 체크박스 · 버튼 · 링크는 제 할 일만 한다 ── */}
+        <header className="wow-box-head" onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('button, a, input')) onToggleExpand(box.id);
+        }}>
+          <input type="checkbox" className="wow-check" checked={checkedIds.has(box.id)}
+            onChange={() => onToggleCheck(box.id)}
+            aria-label={t('storage.wow.selectBox', { box: `${head.order_number}-${head.box_no}` })} />
+          <button type="button" className="wow-toggle" aria-expanded={open}
+            aria-label={t(open ? 'storage.wow.collapse' : 'storage.wow.expand')}
+            onClick={() => onToggleExpand(box.id)}>
+            <Icon d={ICON.chevron} size={16} width={2.4} />
+          </button>
+          {head.ship_seq !== null && stage !== 'shipped' && (
+            <span className="wow-seq-num" title={t('storage.wow.seqNo')}>{head.ship_seq}</span>
+          )}
+          {showUser && <span className="wow-user">{userCodeOf(head.user_id)}</span>}
+          {head.arrival_date && (
+            <span className="wow-arrival" title={head.arrival_date}>
+              {t('storage.wow.arrival', { date: shortDate(head.arrival_date) })}
+            </span>
+          )}
+          <strong className="wow-box-code">{head.order_number}-{head.box_no}</strong>
+          {head.center && <span className="wow-box-meta"><Icon d={ICON.pin} />{head.center}</span>}
+          {head.box_size && <span className="wow-box-meta"><Icon d={ICON.box} />{head.box_size}</span>}
+          <span className="wow-muted">{t('storage.wow.boxMeta', { kinds })}</span>
+          <span className="wow-totals">
+            <span>{t('storage.wow.requested')}<strong>{totalQty}</strong></span>
+            {isPicked && (
+              <span className={pickedQty < totalQty ? 'is-short' : 'is-full'}>
+                {t('storage.wow.picked')}<strong>{pickedQty}</strong>
+              </span>
+            )}
+          </span>
+          {stage === 'new' && head.label_printed_at && (
+            <span className="wow-mark" title={formatDateTime(head.label_printed_at)}>
+              <Icon d={ICON.tag} />{t('storage.wow.labelPrinted')}
+            </span>
+          )}
+          {stage !== 'new' && <span className="wow-sep" aria-hidden="true" />}
+          {renderWorker(head)}
+          <span className="wow-box-actions">
+            {renderActions(box)}
+            {(stage === 'working' || stage === 'done' || stage === 'docs' || stage === 'ready'
+              || (stage === 'pack' && !head.packed_at)) && (
+              <span className="wow-doc-sep" aria-hidden="true" />
+            )}
+            {renderDoc(box, 'label')}
+            {renderDoc(box, 'manifest')}
+          </span>
+        </header>
+
+        {/* ── 상품 표 (펼쳤을 때만) ── */}
+        {open && (
+          <table className={`wow-lines ${isPicked ? 'is-picked' : ''}`}>
+            <thead>
+              <tr>
+                <th>{t('storage.col.product')}</th>
+                <th className="col-qty">{t('storage.wow.requested')}</th>
+                {!isPicked && (
+                  <th>
+                    {t('storage.wow.col.location')}
+                    <span className="wow-th-hint"> · {t('storage.wow.col.locationHint')}</span>
+                  </th>
+                )}
+                {isPicked && <th className="col-qty">{t('storage.wow.picked')}</th>}
+                {isPicked && <th className="col-picked-box">{t('storage.wow.col.pickedBox')}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {box.lines.map((l) => {
+                const short = l.picked_qty !== null && l.picked_qty < l.qty;
+                return (
+                  <tr key={l.item_id}>
+                    <td><ProductCell info={l} /></td>
+                    <td className="col-qty">{l.qty}</td>
+                    {!isPicked && <td>{renderLocations(l)}</td>}
+                    {isPicked && (
+                      <td className={`col-qty ${short ? 'is-short' : 'is-full'}`}>{l.picked_qty ?? ''}</td>
+                    )}
+                    {isPicked && (
+                      <td className="col-picked-box">
+                        {head.box_code && <span className="wow-picked-box">{head.box_code}</span>}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  };
 
   return (
     <div className="wow-boxes">
-      {boxes.map((box) => {
-        const head = box.lines[0];
-        const totalQty = box.lines.reduce((s, l) => s + l.qty, 0);
-        const pickedQty = box.lines.reduce((s, l) => s + (l.picked_qty ?? 0), 0);
-        const kinds = new Set(box.lines.map((l) => l.product_id)).size;
-        const open = expandedIds.has(box.id);
-        return (
-          <section key={box.id} className={`wow-box ${open ? 'is-open' : ''}`}>
-            {/* ── 박스 머리줄(요약) — 누르면 상품 표를 펼친다. 체크박스 · 버튼 · 링크는 제 할 일만 한다 ── */}
-            <header className="wow-box-head" onClick={(e) => {
-              if (!(e.target as HTMLElement).closest('button, a, input')) onToggleExpand(box.id);
-            }}>
-              <input type="checkbox" className="wow-check" checked={checkedIds.has(box.id)}
-                onChange={() => onToggleCheck(box.id)}
-                aria-label={t('storage.wow.selectBox', { box: `${head.order_number}-${head.box_no}` })} />
-              <button type="button" className="wow-toggle" aria-expanded={open}
-                aria-label={t(open ? 'storage.wow.collapse' : 'storage.wow.expand')}
-                onClick={() => onToggleExpand(box.id)}>
-                <Icon d={ICON.chevron} size={16} width={2.4} />
-              </button>
-              {head.ship_seq !== null && stage !== 'shipped' && (
-                <span className="wow-seq-num" title={t('storage.wow.seqNo')}>{head.ship_seq}</span>
-              )}
-              {showUser && <span className="wow-user">{userCodeOf(head.user_id)}</span>}
-              {head.arrival_date && (
-                <span className="wow-arrival" title={head.arrival_date}>
-                  {t('storage.wow.arrival', { date: shortDate(head.arrival_date) })}
-                </span>
-              )}
-              <strong className="wow-box-code">{head.order_number}-{head.box_no}</strong>
-              {head.center && <span className="wow-box-meta"><Icon d={ICON.pin} />{head.center}</span>}
-              {head.box_size && <span className="wow-box-meta"><Icon d={ICON.box} />{head.box_size}</span>}
-              <span className="wow-muted">{t('storage.wow.boxMeta', { kinds })}</span>
-              <span className="wow-totals">
-                <span>{t('storage.wow.requested')}<strong>{totalQty}</strong></span>
-                {isPicked && (
-                  <span className={pickedQty < totalQty ? 'is-short' : 'is-full'}>
-                    {t('storage.wow.picked')}<strong>{pickedQty}</strong>
-                  </span>
-                )}
-              </span>
-              {renderMarks(head)}
-              {stage !== 'new' && <span className="wow-sep" aria-hidden="true" />}
-              {renderWorker(head)}
-              <span className="wow-box-actions">
-                {renderActions(box)}
-                {(stage === 'working' || stage === 'done' || stage === 'docs' || stage === 'ready'
-                  || (stage === 'pack' && !head.packed_at)) && (
-                  <span className="wow-doc-sep" aria-hidden="true" />
-                )}
-                {renderDoc(box, 'label')}
-                {renderDoc(box, 'manifest')}
-              </span>
-            </header>
-
-            {/* ── 상품 표 (펼쳤을 때만) ── */}
-            {open && (
-              <table className={`wow-lines ${isPicked ? 'is-picked' : ''}`}>
-                <thead>
-                  <tr>
-                    <th>{t('storage.col.product')}</th>
-                    <th className="col-qty">{t('storage.wow.requested')}</th>
-                    {!isPicked && (
-                      <th>
-                        {t('storage.wow.col.location')}
-                        <span className="wow-th-hint"> · {t('storage.wow.col.locationHint')}</span>
-                      </th>
-                    )}
-                    {isPicked && <th className="col-qty">{t('storage.wow.picked')}</th>}
-                    {isPicked && <th className="col-picked-box">{t('storage.wow.col.pickedBox')}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {box.lines.map((l) => {
-                    const short = l.picked_qty !== null && l.picked_qty < l.qty;
-                    return (
-                      <tr key={l.item_id}>
-                        <td><ProductCell info={l} /></td>
-                        <td className="col-qty">{l.qty}</td>
-                        {!isPicked && <td>{renderLocations(l)}</td>}
-                        {isPicked && (
-                          <td className={`col-qty ${short ? 'is-short' : 'is-full'}`}>{l.picked_qty ?? ''}</td>
-                        )}
-                        {isPicked && (
-                          <td className="col-picked-box">
-                            {head.box_code && <span className="wow-picked-box">{head.box_code}</span>}
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </section>
-        );
-      })}
+      {boards.map((g) => (
+        <div key={g.key} className={`wow-board ${g.bagNo !== null ? 'is-bag' : ''}`}>
+          {showMark && renderMarkCell(g)}
+          <div className="wow-board-boxes">{g.boxes.map(renderBox)}</div>
+        </div>
+      ))}
     </div>
   );
 };

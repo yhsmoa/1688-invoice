@@ -1667,6 +1667,9 @@
       "packClearConfirm": "{{count}}박스를 마대에서 뺄까요?\n마킹번호가 붙어 있었다면 풀립니다.",
       "packedAt": "{{time}} 합포장",
       "bag": "마대 {{no}}",
+      "bagBoxes": "박스 {{count}}개",
+      "markBox": "박스 — 마킹번호",
+      "markBag": "마대 — 마킹번호 (박스 여러 개가 같이 쓴다)",
       "pack": {
         "title": "합포장",
         "candidates": "담을 수 있는 박스 {{count}}개",
