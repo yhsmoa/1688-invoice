@@ -12,6 +12,7 @@ import { daysSince, formatDateTime } from '../utils/storageFormat';
 //   체크 · 위치 · 상품 · 수량 · 출고예정 · 잔여수량 · 첫 배치 · 보관일수
 //   · 행 클릭 → 상세(원장 타임라인) / 체크박스 클릭은 상세를 열지 않는다
 //   · 보관 30일 이상은 강조, 음수 수량은 원장 이상 신호로 빨강
+//     음수 칸도 체크할 수 있다 ([수량 수정] 으로 바로잡아야 한다). 머리 체크박스는 재고가 있는 칸만 고른다
 //   · 출고예정 · 잔여수량은 상품 합계(행은 위치별이라 나누면 거짓이 된다) — 같은 상품의 행마다 같은 값
 // ============================================================
 
@@ -67,7 +68,6 @@ const StockTable: React.FC<StockTableProps> = ({ rows, requests, checked, onTogg
                 <input
                   type="checkbox"
                   checked={checked.has(key)}
-                  disabled={r.qty <= 0}
                   onChange={() => onToggle(key)}
                 />
               </td>

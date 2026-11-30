@@ -1,5 +1,5 @@
 /* ============================================================
-   [재고] — 쉽먼트 모달 보조 스타일 (공용은 ../Storage.css)
+   [재고] — 쉽먼트 모달 · 툴바 · [위치라벨] 창 보조 스타일 (공용은 ../Storage.css)
    ============================================================ */
 
 /* ── 상품별 묶음 ── */
@@ -83,4 +83,149 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* ============================================================
+   [재고] 툴바 — 검색칸이 넓어져 좁은 화면에서는 버튼 줄이 아래로 내려간다
+   ============================================================ */
+.storage-stock .storage-toolbar {
+  flex-wrap: wrap;
+}
+
+/* ============================================================
+   [위치라벨] 창 — components/LocationLabelModal.tsx · LocationGroupCard.tsx
+   ============================================================ */
+
+/* 안내 문구가 여러 줄일 수 있다 (인쇄 오류 · 읽지 못한 번호) */
+.storage-loc-modal .storage-message {
+  white-space: pre-line;
+}
+
+/* ── 번호 넣기 ── */
+.storage-loc-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+/* ── 등록된 위치 목록 ── */
+.storage-loc-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+
+.storage-loc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+/* ── 묶음 (앞부분이 같은 번호들) · 새 위치 ── */
+.storage-loc-group {
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.storage-loc-group.is-new {
+  margin-top: 10px;
+  border-style: dashed;
+  border-color: #9ca3af;
+}
+
+.storage-loc-group-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.storage-loc-group-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.storage-loc-group.is-new .storage-loc-group-title {
+  font-family: inherit;
+}
+
+/* 다음 번호 n개 담기 — 묶음 머리의 오른쪽 끝 */
+.storage-loc-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.storage-loc-next-btn {
+  padding: 5px 10px;
+}
+
+.storage-loc-count {
+  width: 60px;
+  padding: 5px 6px;
+  text-align: right;
+}
+
+/* ── 번호 칩 — 담긴 칩은 검게 ── */
+.storage-loc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.storage-loc-chip {
+  padding: 3px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+
+.storage-loc-chip:hover:not(:disabled) {
+  border-color: #6b7280;
+}
+
+.storage-loc-chip.is-on {
+  border-color: #111827;
+  background: #111827;
+  color: #ffffff;
+}
+
+.storage-loc-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* ── 아래 줄: 담긴 수 · 장수 · 버튼 ── */
+.storage-loc-actions {
+  align-items: center;
+}
+
+.storage-loc-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.storage-loc-copies {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #4b5563;
 }

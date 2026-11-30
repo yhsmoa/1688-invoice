@@ -24,35 +24,3 @@
   font-size: 15px;
   color: #b45309;
 }
-
-/* ── 추천 위치 칩 ── */
-.storage-suggest {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.storage-suggest-chip {
-  padding: 4px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 14px;
-  background: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  cursor: pointer;
-}
-
-.storage-suggest-chip.is-barcode {
-  border-color: #22c55e;
-  background: #f0fdf4;
-}
-
-.storage-suggest-chip.is-offer {
-  border-color: #93c5fd;
-  background: #eff6ff;
-}
-
-.storage-suggest-chip:hover {
-  filter: brightness(0.96);
-}

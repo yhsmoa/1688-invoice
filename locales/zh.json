@@ -908,7 +908,8 @@
     "newName": {
       "barcode": "新条码标签",
       "care": "新洗唛",
-      "box": "新箱子标签"
+      "box": "新箱子标签",
+      "location": "新库位标签"
     },
     "empty": {
       "pickTemplate": "请在左侧选择模板或新建。",
@@ -935,12 +936,14 @@
     "types": {
       "barcode": "条码热敏标签",
       "care": "洗唛",
-      "box": "箱子标签"
+      "box": "箱子标签",
+      "location": "库位标签"
     },
     "typeShort": {
       "barcode": "条码",
       "care": "洗唛",
-      "box": "箱子"
+      "box": "箱子",
+      "location": "库位"
     },
     "list": {
       "allTypes": "全部类型",
@@ -954,7 +957,8 @@
       "noDescription": "无说明",
       "assignedUser": "指定用户",
       "nUsers": "{{n}} 位专用",
-      "newBox": "+ 箱子标签"
+      "newBox": "+ 箱子标签",
+      "newLocation": "+ 库位标签"
     },
     "info": {
       "name": "模板名称",
@@ -1023,7 +1027,8 @@
       "hint": "试着填入较长的商品名来确定区域大小。测试打印也使用这些值。",
       "accountTitle": "账户信息（预览用）",
       "accountHint": "如果模板指定了商家，会自动填入该商家的真实值。公用模板或想用其他值测试时，在这里直接修改。实际打印始终使用当时所选商家的真实值。",
-      "boxHint": "箱子标签打印的是一个箱子的数据（WOW出库的[打印标签]）。可以修改数值来调整区域大小，测试打印也使用这些数值。"
+      "boxHint": "箱子标签打印的是一个箱子的数据（WOW出库的[打印标签]）。可以修改数值来调整区域大小，测试打印也使用这些数值。",
+      "locationHint": "库位标签打印的是一个库位的编号（库存的[库位标签]）。可以填入较长的编号，确认文字和条码是否在标签范围内。测试打印也使用这些数值。"
     },
     "fields": {
       "brand": "品牌",
@@ -1088,7 +1093,8 @@
       "po_arrival_date": "预计入库日（YYYY-MM-DD）",
       "po_arrival_mmdd": "预计入库日（MMDD）",
       "bx_qty": "箱内数量合计",
-      "bx_item_count": "箱内商品种数"
+      "bx_item_count": "箱内商品种数",
+      "loc_code": "库位号（条码值）"
     },
     "printer": {
       "title": "打印机（仅本机）",
@@ -1243,7 +1249,8 @@
       "lineTitle": "线",
       "thickness": "线宽 (mm)",
       "filled": "内部填充",
-      "groupBox": "箱子数据"
+      "groupBox": "箱子数据",
+      "groupLocation": "库位数据"
     },
     "symbologyHint": {
       "128": "字母/数字/符号都可以",
@@ -1476,7 +1483,10 @@
       "toShipment": "出货",
       "empty": "没有保管中的库存。",
       "adjust": "修改数量",
-      "mixedUsers": "选中了不同客户的库位 — 出货请按客户分开。"
+      "mixedUsers": "选中了不同客户的库位 — 出货请按客户分开。",
+      "adjustHint": "只选择一格时可以修改数量。",
+      "noMatch": "没有搜索结果。",
+      "checkedHidden": "已选 {{count}}格（其中 {{hidden}}格不在搜索结果中）"
     },
     "detail": {
       "title": "库存详情",
@@ -1683,6 +1693,47 @@
       "readyDirectHint": "把已有唛头号的箱子不经过指定顺序 · 合并装袋，直接移到[出库准备]。（未勾选时为本页全部已有唛头号的箱子）",
       "readyDirectConfirm": "把已有唛头号的 {{count}} 箱直接移到[出库准备]吗？\n唛头号保持现在的号码，并显示在 Shipment V2 的待出库列表中。",
       "readyConfirmLoose": "\n\n没装进麻袋的 {{count}} 箱，每箱各分配一个唛头号。\n（如果还有要装进麻袋的箱子，请点[取消]，先做[合并装袋]）"
+    },
+    "search": "搜索",
+    "searchReset": "显示全部",
+    "locLabel": {
+      "button": "库位标签",
+      "buttonHint": "用[标签设置]里的“库位标签”模板直接打印库位号和条码。如果勾选了库存行，会预先选中那些库位。",
+      "title": "打印库位标签",
+      "inputPlaceholder": "输入库位号 — 例: BR-81~BR-100, BZ-2",
+      "add": "加入",
+      "inputHint": "用逗号或空格分隔多个，用 ~ 表示连续编号，可一次加入。还不存在的编号会作为新库位加入，打印后登记为库位。",
+      "errInvalid": "无法使用的编号: {{codes}}（只能用英文 · 数字 · 符号，不含空格，最多 {{max}} 个字符）",
+      "errRange": "无法识别连续编号: {{tokens}}（例: BR-81~BR-100 — 末尾必须是数字，前缀相同，且后面的编号更大）",
+      "errRangeLimit": "连续编号太长: {{tokens}}（一次最多 {{max}} 个）",
+      "errLimit": "一次最多只能加入 {{max}} 个。",
+      "newTitle": "新库位 {{count}} 个",
+      "newHint": "打印后登记为库位。",
+      "removeHint": "点击移除。",
+      "listTitle": "已登记库位 {{count}} 个",
+      "listHint": "点击编号加入或移除。",
+      "groupRange": "{{from}} ~ {{to}}",
+      "groupOther": "其他编号",
+      "groupCount": "{{count}} 个",
+      "selectAll": "全选",
+      "clearAll": "全部移除",
+      "nextLabel": "接下来的编号",
+      "nextUnit": "个",
+      "nextAdd": "加入新库位",
+      "chipQty": "库存 {{qty}} 件",
+      "summary": "要打印的库位 {{total}} 个（新库位 {{added}} 个）",
+      "clearSelected": "全部移除",
+      "copiesBefore": "每个库位",
+      "copiesAfter": "张",
+      "print": "打印（{{count}} 张）",
+      "printing": "打印中...",
+      "printError": "库位标签打印失败。",
+      "done": "已打印 {{count}} 张库位标签。",
+      "doneNew": "已打印 {{count}} 张库位标签，并登记了 {{added}} 个新库位。",
+      "registerFailed": "已打印 {{count}} 张库位标签，但新库位登记失败。（这些库位会在第一次上架时自动登记）",
+      "needWorkerNew": "登记新库位前请先选择负责人。",
+      "loadError": "库位列表加载失败。",
+      "empty": "没有已登记的库位，请在上方输入编号。"
     }
   },
   "sellerInquiry": {

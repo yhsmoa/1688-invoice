@@ -13,8 +13,16 @@
  * 라벨 종류
  *   barcode : 상품 라벨 스티커 (상품입고)      care : 케어라벨 (상품입고)
  *   box     : 박스 라벨 (와우출고 [라벨출력] — 발주번호-박스번호). 상품이 아니라 박스 하나의 값을 찍는다 (BOX_FIELDS)
+ *   location: 위치 라벨 (재고 [위치라벨] — 위치 번호). 재고 위치 하나의 값을 찍는다 (LOCATION_FIELDS)
  */
-export type LabelType = 'care' | 'barcode' | 'box';
+export type LabelType = 'care' | 'barcode' | 'box' | 'location';
+
+/** 상품(주문 행)이 아니라 정해진 값 몇 개를 찍는 라벨 — 미리보기에서 주문 검색 없이 값을 직접 넣는다 */
+export type ValueLabelType = 'box' | 'location';
+
+export function isValueLabelType(labelType: LabelType): labelType is ValueLabelType {
+  return labelType === 'box' || labelType === 'location';
+}
 
 /**
  * 라벨 대상 — 상품의 권장연령 유무로 갈린다.
@@ -451,9 +459,25 @@ export const BOX_FIELDS: { key: string; label: string }[] = [
   { key: 'bx_item_count', label: '박스 상품 종수' },
 ];
 
-/** 그 종류의 라벨에 찍는 "데이터" 필드 — 상품 라벨은 상품 필드, 박스 라벨은 박스 필드 (계정 정보는 공통) */
+/**
+ * 편집기 필드 드롭다운 — 위치 라벨(label_type = 'location')에 찍는 값.
+ * 재고 위치 하나의 값이다 (app/storage/utils/printLocationLabels.ts 가 채운다).
+ *   · loc_code 는 글자와 바코드에 같이 넣는다: 배치 · 위치 이동 · 모바일(/m/putaway)이 이 값을 찍는다
+ */
+export const LOCATION_FIELDS: { key: string; label: string }[] = [
+  { key: 'loc_code', label: '위치 번호 (바코드 값)' },
+];
+
+/** 그 종류의 라벨에 찍는 "데이터" 필드 — 상품 라벨은 상품 필드, 박스 · 위치 라벨은 자기 필드 (계정 정보는 공통) */
 export function dataFieldsOf(labelType: LabelType): { key: string; label: string }[] {
-  return labelType === 'box' ? BOX_FIELDS : PRODUCT_FIELDS;
+  switch (labelType) {
+    case 'box':
+      return BOX_FIELDS;
+    case 'location':
+      return LOCATION_FIELDS;
+    default:
+      return PRODUCT_FIELDS;
+  }
 }
 
 /** 바인딩 드롭다운에 그룹으로 같이 보여줄 전체 필드 (상품 + 계정) */
@@ -568,9 +592,21 @@ export const SAMPLE_BOX_LABEL_DATA: LabelData = {
   acc_address: SAMPLE_LABEL_DATA.acc_address,
 };
 
+/** 미리보기/테스트출력용 샘플 값 — 위치 라벨 (계정 정보는 위치와 상관없어 넣지 않는다) */
+export const SAMPLE_LOCATION_LABEL_DATA: LabelData = {
+  loc_code: 'BR-01',
+};
+
 /** 그 종류의 라벨 미리보기에 쓰는 기본 샘플 값 */
 export function sampleLabelDataOf(labelType: LabelType): LabelData {
-  return labelType === 'box' ? SAMPLE_BOX_LABEL_DATA : SAMPLE_LABEL_DATA;
+  switch (labelType) {
+    case 'box':
+      return SAMPLE_BOX_LABEL_DATA;
+    case 'location':
+      return SAMPLE_LOCATION_LABEL_DATA;
+    default:
+      return SAMPLE_LABEL_DATA;
+  }
 }
 
 // ============================================================
@@ -635,6 +671,7 @@ export function elementCaption(el: LabelElement): string {
       return (
         PRODUCT_FIELDS.find((f) => f.key === el.field)?.label ??
         BOX_FIELDS.find((f) => f.key === el.field)?.label ??
+        LOCATION_FIELDS.find((f) => f.key === el.field)?.label ??
         ACCOUNT_FIELDS.find((f) => f.key === el.field)?.label ??
         el.field
       );

@@ -48,6 +48,8 @@ const STORAGE_ERROR_MESSAGE: Record<string, string> = {
   MOVE_INVALID_LOCATION: '옮길 위치를 입력해 주세요.',
   MOVE_SAME_LOCATION: '같은 위치로는 옮길 수 없습니다.',
   MOVE_INVALID_QTY: '옮길 수량이 위치 재고보다 많거나 올바르지 않습니다.',
+  // ── 위치 미리 등록 (supabase/storage/015_storage_location_register.sql) ──
+  LOCATION_INVALID_CODE: '위치 번호는 영문 · 숫자 · 기호를 띄어쓰기 없이 20자까지 쓸 수 있습니다.',
   // ── 와우출고 (supabase/storage/005_wow.sql · 006_wow_stage.sql · 008_wow_ready.sql) ──
   PICK_BOX_WOW: '와우출고 박스에는 [쉽먼트]로 담을 수 없습니다.',
   PICK_OVER_AVAILABLE: '와우출고 출고예정 수량은 꺼낼 수 없습니다. 잔여수량까지만 꺼내 주세요.',

@@ -307,6 +307,38 @@
   font-size: 13px;
 }
 
+/* ── 고르는 칩 — 배치 창의 추천 위치 · 수량 수정 창의 사유 ── */
+.storage-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.storage-suggest-chip {
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+
+.storage-suggest-chip.is-barcode {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.storage-suggest-chip.is-offer {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.storage-suggest-chip:hover {
+  filter: brightness(0.96);
+}
+
 /* ============================================================
    툴바 — 스캔 · 검색 · 버튼
    ============================================================ */
@@ -337,6 +369,27 @@
   border: 1px solid #d1d5db;
   border-radius: 8px;
   font-size: 14px;
+}
+
+/* 검색칸 + [검색] ([재고] — components/SearchBox.tsx). 안내 글이 잘리지 않을 만큼 넓게, 좁은 화면에서는 줄어든다 */
+.storage-search-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 520px;
+  min-width: 280px;
+}
+
+.storage-search-form .storage-search {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.storage-search:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
 }
 
 .storage-toolbar-actions {

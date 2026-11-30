@@ -2,13 +2,13 @@
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LabelData, LabelTemplate, LabelType } from '../../../lib/labelTypes';
+import { isValueLabelType, type LabelData, type LabelTemplate, type LabelType } from '../../../lib/labelTypes';
 import type { PrinterInfo } from '../../../lib/qzTray';
 import type { FtUser } from '../hooks/useLabelSettingsData';
 import TemplateListPanel from './TemplateListPanel';
 import TemplateInfoPanel from './TemplateInfoPanel';
 import SampleDataPanel from './SampleDataPanel';
-import BoxSampleDataPanel from './BoxSampleDataPanel';
+import ValueSampleDataPanel from './ValueSampleDataPanel';
 import LocalPrinterPanel from './LocalPrinterPanel';
 
 // ============================================================
@@ -121,9 +121,9 @@ const TemplateBoard: React.FC<Props> = ({
 
         {tab === 'sample' &&
           (draft ? (
-            // 박스 라벨은 주문이 아니라 박스 값을 찍는다 → 주문 검색 없는 전용 입력
-            draft.label_type === 'box' ? (
-              <BoxSampleDataPanel data={sampleData} onChange={onSampleDataChange} />
+            // 박스 · 위치 라벨은 주문이 아니라 정해진 값을 찍는다 → 주문 검색 없는 전용 입력
+            isValueLabelType(draft.label_type) ? (
+              <ValueSampleDataPanel labelType={draft.label_type} data={sampleData} onChange={onSampleDataChange} />
             ) : (
               <SampleDataPanel data={sampleData} onChange={onSampleDataChange} />
             )

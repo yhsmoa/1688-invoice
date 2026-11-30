@@ -15,6 +15,7 @@ import {
   type LabelData,
   type LabelElement,
   type LabelTemplate,
+  type LabelType,
   type Rotation,
   type Symbology,
   type TextAlign,
@@ -114,14 +115,22 @@ const Check: React.FC<{
 );
 
 // ============================================================
+/** 필드 드롭다운의 묶음 이름 — labelSettings.props.* */
+const DATA_GROUP_KEY: Record<LabelType, string> = {
+  barcode: 'groupProduct',
+  care: 'groupProduct',
+  box: 'groupBox',
+  location: 'groupLocation',
+};
+
 const ElementPropsPanel: React.FC<Props> = ({ el, template, data, warning, onPatch }) => {
   const { t } = useTranslation();
   const P = (key: string, params?: Record<string, unknown>) => t(`labelSettings.props.${key}`, params);
   const fieldName = (key: string, fallback: string) =>
     t(`labelSettings.fields.${key}`, { defaultValue: fallback });
-  // 바인딩할 수 있는 데이터 필드 — 박스 라벨은 박스 값, 그 밖은 상품 값 (계정 정보는 공통)
+  // 바인딩할 수 있는 데이터 필드 — 박스 · 위치 라벨은 자기 값, 그 밖은 상품 값 (계정 정보는 공통)
   const dataFields = dataFieldsOf(template.label_type);
-  const dataGroupKey = template.label_type === 'box' ? 'groupBox' : 'groupProduct';
+  const dataGroupKey = DATA_GROUP_KEY[template.label_type];
 
   const textRef = useRef<HTMLTextAreaElement>(null);
   const patch = (p: ElementPatch, key?: string) => onPatch(el.id, p, { key });

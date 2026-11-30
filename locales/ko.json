@@ -913,7 +913,8 @@
     "newName": {
       "barcode": "새 바코드 라벨",
       "care": "새 케어라벨",
-      "box": "새 박스 라벨"
+      "box": "새 박스 라벨",
+      "location": "새 위치 라벨"
     },
     "empty": {
       "pickTemplate": "왼쪽에서 템플릿을 선택하거나 새로 만드세요.",
@@ -940,12 +941,14 @@
     "types": {
       "barcode": "바코드 감열지",
       "care": "케어라벨",
-      "box": "박스 라벨"
+      "box": "박스 라벨",
+      "location": "위치 라벨"
     },
     "typeShort": {
       "barcode": "바코드",
       "care": "케어",
-      "box": "박스"
+      "box": "박스",
+      "location": "위치"
     },
     "list": {
       "allTypes": "전체 종류",
@@ -959,7 +962,8 @@
       "noDescription": "설명 없음",
       "assignedUser": "지정 사용자",
       "nUsers": "{{n}}명 전용",
-      "newBox": "+ 박스 라벨"
+      "newBox": "+ 박스 라벨",
+      "newLocation": "+ 위치 라벨"
     },
     "info": {
       "name": "템플릿 이름",
@@ -1028,7 +1032,8 @@
       "hint": "긴 상품명을 넣어 보고 영역 크기를 잡으세요. 테스트 출력도 이 값으로 나갑니다.",
       "accountTitle": "계정 정보 (미리보기용)",
       "accountHint": "이 템플릿에 특정 사업자가 지정돼 있으면 그 사업자의 실제 값으로 자동 채워집니다. 공용 템플릿이거나 다른 값으로 테스트하고 싶으면 여기서 직접 고치세요. 실제 인쇄는 항상 그 자리에서 선택된 사업자의 진짜 값을 씁니다.",
-      "boxHint": "박스 라벨은 박스 하나의 값을 찍습니다 (와우출고 [라벨출력]). 값을 고쳐 보며 영역 크기를 잡으세요. 테스트 출력도 이 값으로 나갑니다."
+      "boxHint": "박스 라벨은 박스 하나의 값을 찍습니다 (와우출고 [라벨출력]). 값을 고쳐 보며 영역 크기를 잡으세요. 테스트 출력도 이 값으로 나갑니다.",
+      "locationHint": "위치 라벨은 재고 위치 하나의 번호를 찍습니다 (재고 [위치라벨]). 긴 번호를 넣어 보며 글씨와 바코드가 라벨 안에 들어오는지 확인하세요. 테스트 출력도 이 값으로 나갑니다."
     },
     "fields": {
       "brand": "브랜드",
@@ -1093,7 +1098,8 @@
       "po_arrival_date": "입고예정일 (YYYY-MM-DD)",
       "po_arrival_mmdd": "입고예정일 (MMDD)",
       "bx_qty": "박스 수량 합계",
-      "bx_item_count": "박스 상품 종수"
+      "bx_item_count": "박스 상품 종수",
+      "loc_code": "위치 번호 (바코드 값)"
     },
     "printer": {
       "title": "프린터 (이 PC 전용)",
@@ -1248,7 +1254,8 @@
       "lineTitle": "선",
       "thickness": "선 두께 (mm)",
       "filled": "안쪽 채우기",
-      "groupBox": "박스 데이터"
+      "groupBox": "박스 데이터",
+      "groupLocation": "위치 데이터"
     },
     "symbologyHint": {
       "128": "영문/숫자/기호 전부 가능",
@@ -1481,7 +1488,10 @@
       "toShipment": "쉽먼트",
       "empty": "보관 중인 재고가 없습니다.",
       "adjust": "수량 수정",
-      "mixedUsers": "사업자가 다른 칸이 섞여 있습니다 — 쉽먼트는 사업자별로 하세요."
+      "mixedUsers": "사업자가 다른 칸이 섞여 있습니다 — 쉽먼트는 사업자별로 하세요.",
+      "adjustHint": "한 칸만 선택하면 수량을 수정할 수 있습니다.",
+      "noMatch": "검색 결과가 없습니다.",
+      "checkedHidden": "{{count}}칸 선택 (검색 결과에 안 보이는 {{hidden}}칸 포함)"
     },
     "detail": {
       "title": "재고 상세",
@@ -1688,6 +1698,47 @@
       "readyDirectHint": "이미 마킹번호가 있는 박스를 순서지정 · 합포장 없이 바로 [출고준비] 로 넘깁니다. (체크한 박스가 없으면 이 탭의 마킹번호 있는 박스 전부)",
       "readyDirectConfirm": "마킹번호가 있는 {{count}}박스를 바로 [출고준비] 로 넘길까요?\n마킹번호는 지금 번호 그대로 쓰고, 쉽먼트 V2 출고 대기 목록에 보입니다.",
       "readyConfirmLoose": "\n\n마대에 담지 않은 {{count}}박스는 박스마다 마킹번호가 하나씩 붙습니다.\n(마대에 담을 박스가 남았으면 [취소] 를 누르고 [합포장] 부터 해 주세요)"
+    },
+    "search": "검색",
+    "searchReset": "전체 보기",
+    "locLabel": {
+      "button": "위치라벨",
+      "buttonHint": "위치 번호와 바코드를 [라벨 설정]의 '위치 라벨' 템플릿으로 바로 인쇄합니다. 체크한 칸이 있으면 그 위치가 미리 담깁니다.",
+      "title": "위치라벨 출력",
+      "inputPlaceholder": "번호 넣기 — 예: BR-81~BR-100, BZ-2",
+      "add": "담기",
+      "inputHint": "쉼표나 띄어쓰기로 여러 개, ~ 로 이어진 번호를 한 번에 담습니다. 아직 없는 번호는 새 위치로 담기고, 인쇄하면 위치로 등록됩니다.",
+      "errInvalid": "쓸 수 없는 번호: {{codes}} (영문 · 숫자 · 기호를 띄어쓰기 없이 {{max}}자까지)",
+      "errRange": "이어진 번호를 읽지 못했습니다: {{tokens}} (예: BR-81~BR-100 — 끝이 숫자여야 하고, 앞부분이 같고, 뒤 번호가 더 커야 합니다)",
+      "errRangeLimit": "이어진 번호가 너무 깁니다: {{tokens}} (한 번에 {{max}}개까지)",
+      "errLimit": "한 번에 {{max}}개까지만 담을 수 있습니다.",
+      "newTitle": "새 위치 {{count}}개",
+      "newHint": "인쇄하면 위치로 등록됩니다.",
+      "removeHint": "누르면 뺍니다.",
+      "listTitle": "등록된 위치 {{count}}개",
+      "listHint": "번호를 눌러 담거나 뺍니다.",
+      "groupRange": "{{from}} ~ {{to}}",
+      "groupOther": "그 밖의 번호",
+      "groupCount": "{{count}}개",
+      "selectAll": "모두 선택",
+      "clearAll": "모두 빼기",
+      "nextLabel": "다음 번호",
+      "nextUnit": "개",
+      "nextAdd": "새로 담기",
+      "chipQty": "재고 {{qty}}개",
+      "summary": "인쇄할 위치 {{total}}개 (새 위치 {{added}}개)",
+      "clearSelected": "모두 빼기",
+      "copiesBefore": "위치마다",
+      "copiesAfter": "장",
+      "print": "인쇄 ({{count}}장)",
+      "printing": "인쇄 중...",
+      "printError": "위치라벨을 인쇄하지 못했습니다.",
+      "done": "위치라벨 {{count}}장을 인쇄했습니다.",
+      "doneNew": "위치라벨 {{count}}장을 인쇄하고, 새 위치 {{added}}개를 등록했습니다.",
+      "registerFailed": "위치라벨 {{count}}장은 인쇄했지만 새 위치를 등록하지 못했습니다. (그 위치는 첫 배치 때 자동으로 등록됩니다)",
+      "needWorkerNew": "새 위치를 등록하려면 담당자를 먼저 선택하세요.",
+      "loadError": "위치 목록을 불러오지 못했습니다.",
+      "empty": "등록된 위치가 없습니다. 위에서 번호를 넣어 주세요."
     }
   },
   "sellerInquiry": {

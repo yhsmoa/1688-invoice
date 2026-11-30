@@ -56,6 +56,16 @@ export interface StockRow extends StorageProductInfo {
   available: number;
 }
 
+// ── 위치 (ft_storage_locations — 창고 공용) + 지금 들어 있는 수량 합 (전체 사업자) ──
+export interface StorageLocation {
+  id: string;
+  code: string;
+  name: string | null;
+  zone: string | null;
+  active: boolean;
+  qty: number;
+}
+
 // ── 추천 위치 (같은 바코드 → 같은 offer_id) ──
 export interface LocationSuggestion {
   location_id: string;

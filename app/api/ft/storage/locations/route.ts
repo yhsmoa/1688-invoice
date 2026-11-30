@@ -1,13 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabase';
-import { serverError } from '../storageShared';
+import { fail, serverError, toStorageError } from '../storageShared';
+import { isValidLocationCode, LOCATION_LABEL_LIMIT, normalizeLocationCode } from '../../../../storage/utils/locationCodes';
 
 export const dynamic = 'force-dynamic';
 
 // ============================================================
 // GET /api/ft/storage/locations
 //   위치 목록 (창고 공용) + 지금 들어 있는 수량 합 (전체 사업자)
-//   1차는 조회만 — 이름·구역·비활성 편집은 후속 (docs/PLAN_stock-type-S.md §7)
+//   이름·구역·비활성 편집은 후속 (docs/PLAN_stock-type-S.md §7)
+//
+// POST /api/ft/storage/locations
+//   위치 미리 등록 — [재고] 의 [위치라벨] 이 아직 없는 위치의 라벨을 뽑은 뒤 부른다
+//   Body: { codes: string[], operator_name } → rpc ft_storage_location_register (supabase/storage/015)
+//   이미 있는 번호는 그대로 둔다. Response: { success, registered }
 // ============================================================
 
 const PAGE = 1000;
@@ -50,5 +56,36 @@ export async function GET() {
     });
   } catch (error) {
     return serverError('위치 목록 조회', error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { codes, operator_name } = await request.json();
+
+    if (!Array.isArray(codes) || codes.length === 0 || codes.some((c) => typeof c !== 'string')) {
+      return fail('등록할 위치 번호가 없습니다.');
+    }
+    if (codes.length > LOCATION_LABEL_LIMIT) return fail(`위치는 한 번에 ${LOCATION_LABEL_LIMIT}개까지 등록할 수 있습니다.`);
+    if (!operator_name) return fail('담당자를 선택해 주세요.');
+
+    const normalized = (codes as string[]).map(normalizeLocationCode);
+    const bad = normalized.find((c) => !isValidLocationCode(c));
+    if (bad !== undefined) return fail(`${toStorageError('LOCATION_INVALID_CODE').message} (${bad})`);
+
+    const { data, error } = await supabase.rpc('ft_storage_location_register', {
+      p_codes: normalized,
+      p_operator_name: operator_name,
+    });
+    if (error) {
+      const e = toStorageError(error.message);
+      if (e.code !== 'UNKNOWN') {
+        return NextResponse.json({ success: false, code: e.code, error: e.message }, { status: 409 });
+      }
+      throw error;
+    }
+    return NextResponse.json({ success: true, ...(data as Record<string, unknown>) });
+  } catch (error) {
+    return serverError('위치 등록', error);
   }
 }
