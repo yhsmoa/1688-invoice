@@ -13,7 +13,7 @@ import './DbAccessGate.css';
 //   8자리 코드를 /api/db/verify-access 로 검증하고, 통과하면 children 을 렌더한다.
 //
 //   · scope 로 페이지별 권한 범위를 정한다 (lib/dbAccess.ts)
-//       'db'(기본) = 직책 '기업' / 'volume'(물량관리) = '기업' · '매니저'
+//       'db'(기본) = 직책 '기업' / 'orders'(주문 데이터 관리) · 'volume'(물량관리) = '기업' · '매니저'
 //   · 해제 상태는 sessionStorage 에 저장 → 페이지를 오갈 때 재입력 불필요
 //     (탭을 닫으면 사라짐)
 //   · 저장된 코드도 마운트 시 서버에 재검증 → 권한 회수가 즉시 반영됨

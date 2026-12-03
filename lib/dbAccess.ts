@@ -9,8 +9,10 @@ import { supabase } from './supabase';
 //     2. access_authorization = true  AND  role ∈ DB_ACCESS_ROLES[scope]
 //
 //   scope
-//     · 'db'     (기본) : /db/orders, /db/database, /db/order-inspect, 무역계좌
+//     · 'db'     (기본) : /db/database, /db/order-inspect, 무역계좌
 //                         → 직책 '기업' 만 (현재 YUHWA 1명)
+//     · 'orders'        : /db/orders (주문 데이터 관리) + 그 데이터 API (/api/db/order-weekly)
+//                         → 직책 '기업' · '매니저'
 //     · 'volume'        : /db/volume (물량관리) + 그 데이터 API
 //                         → 직책 '기업' · '매니저'
 //     · 'cartReject'    : 주문상태 V2 [신규주문 상황] 카트 [반려] (/api/ft/new-orders/reject)
@@ -29,17 +31,19 @@ export const DB_ACCESS_HEADER = 'x-db-access-code';
 // ============================================================
 // 접근 범위 / 범위별 허용 직책
 // ============================================================
-export const DB_ACCESS_SCOPES = ['db', 'volume', 'cartReject'] as const;
+export const DB_ACCESS_SCOPES = ['db', 'orders', 'volume', 'cartReject'] as const;
 export type DbAccessScope = (typeof DB_ACCESS_SCOPES)[number];
 
 const DB_ACCESS_ROLES: Record<DbAccessScope, readonly string[]> = {
   db: ['기업'],
+  orders: ['기업', '매니저'],
   volume: ['기업', '매니저'],
   cartReject: ['기업', '매니저'],
 };
 
 const DB_ACCESS_DENIED_MESSAGE: Record<DbAccessScope, string> = {
   db: 'DB 관리 메뉴 접근 권한이 없습니다.',
+  orders: '주문 데이터 관리 접근 권한이 없습니다.',
   volume: '물량관리 접근 권한이 없습니다.',
   cartReject: '반려 권한이 없습니다. (기업·매니저만 가능)',
 };
