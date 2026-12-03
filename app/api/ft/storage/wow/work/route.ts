@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../../lib/supabase';
+import { requestRocketSplit, type RocketSplitCard } from '../../../../../../lib/rocketWow';
 import { fail, serverError, toStorageError, fetchIn, fetchProductInfo, fetchLocationCodes } from '../../storageShared';
 import type { WowWorkBox, WowWorkCard, WowWorkDeck } from '../../../../../storage/types';
 import { WOW_BOX_SIZES, wowStageOf } from '../../../../../storage/utils/wowStage';
@@ -23,6 +24,10 @@ export const dynamic = 'force-dynamic';
 //     size     : [박스 크기 변경]                             rpc ft_wow_box_size_set + box_size (WOW_BOX_SIZES 중 하나)
 //     complete : [작업완료]             작업중 → 작업완료      rpc ft_wow_pick_found (찾은 수량만큼 재고에서 빠진다.
 //                하나도 찾지 못한 박스도 작업완료할 수 있다 — 담은 것이 없는 박스로 끝난다)
+//     split    : [박스 나누기]          고른 카드를 같은 발주서의 새 박스로      로켓 서버에 요청 (lib/rocketWow.ts)
+//                + box_size(새 박스 크기), cards:[{ product_id, location_id, plan_qty, move_qty }]
+//                새 박스 번호는 로켓이 정한다 (한국 박스와 번호를 같이 쓴다) → { new_box_no, box_size, moved_qty }
+//                로켓 응답을 못 받으면 됐는지 알 수 없다 → 502 (화면이 카드를 새로 받아 확인한다)
 //   건수 (2026-11-24): ft_wow_boxes 62 · ft_wow_items 201 — 그래도 조회는 전부 range 루프
 //   오류 코드는 storageShared 문구로 409
 // ============================================================
@@ -175,12 +180,79 @@ export async function GET(request: NextRequest) {
 const isId = (v: unknown): v is string => typeof v === 'string' && !!v;
 const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
+// ============================================================
+// 박스 나누기 (action = split)
+//
+//   화면이 본 카드 그대로 보낸다 — 지금 카드에서 넘길 수량 + 뒤 카드 전부 (app/m/wow/utils/splitPlan.ts).
+//   여기서는 모양만 보고 로켓에 넘긴다. 카드의 몫이 저장된 값과 같은지 · 박스에 1개 이상 남는지 · 서류가 없는지는
+//   구매 DB 함수(ft_wow_box_split_commit)와 로켓이 잠금 안에서 확인한다 (어긋나면 거절 → 화면 새로고침)
+// ============================================================
+
+/** 로켓 응답을 받지 못했을 때 — 나눠졌을 수도 있다 */
+const SPLIT_UNKNOWN_MESSAGE = '로켓 서버의 응답을 받지 못했습니다. 박스가 나뉘었는지 화면을 확인한 뒤 다시 시도하세요.';
+const SPLIT_CONFIG_MESSAGE = '박스 나누기 연결 설정이 맞지 않습니다. 한국 담당자에게 알려 주세요.';
+const SPLIT_REJECTED_MESSAGE = '박스를 나누지 못했습니다. 새로고침 후 다시 시도하세요.';
+const BAD_GATEWAY_STATUS = 502;
+
+const isSplitCard = (c: unknown): c is RocketSplitCard => {
+  if (!c || typeof c !== 'object') return false;
+  const { product_id, location_id, plan_qty, move_qty } = c as Record<string, unknown>;
+  return isId(product_id) && (location_id === null || isId(location_id))
+    && isCount(plan_qty) && isCount(move_qty) && move_qty >= 1 && move_qty <= plan_qty;
+};
+
+const rejected = (code: string, message: string) =>
+  NextResponse.json({ success: false, code, error: message }, { status: 409 });
+
+async function splitBox(boxId: string, operatorName: string, boxSize: unknown, cards: unknown): Promise<NextResponse> {
+  // ── 입력 ──
+  if (typeof boxSize !== 'string' || !WOW_BOX_SIZES.includes(boxSize)) {
+    return fail(`박스 크기는 ${WOW_BOX_SIZES.join(' / ')} 중 하나여야 합니다.`);
+  }
+  if (!Array.isArray(cards) || cards.length === 0 || !cards.every(isSplitCard)) {
+    return fail('새 박스로 옮길 카드(cards)가 올바르지 않습니다.');
+  }
+
+  // ── 박스 (로켓에 보낼 발주번호 · 박스번호 · 사업자) ──
+  const { data: box, error } = await supabase.from('ft_wow_boxes')
+    .select('id, user_id, order_number, box_no, picked_at, cancelled_at').eq('id', boxId).maybeSingle();
+  if (error) throw error;
+  if (!box) return fail(toStorageError('WOW_BOX_NOT_FOUND').message, 404);
+  if (box.cancelled_at) return rejected('WOW_BOX_CANCELLED', toStorageError('WOW_BOX_CANCELLED').message);
+  if (box.picked_at) return rejected('WOW_BOX_ALREADY_PICKED', toStorageError('WOW_BOX_ALREADY_PICKED').message);
+
+  // ── 로켓에 요청 ──
+  const result = await requestRocketSplit({
+    userId: box.user_id,
+    orderNumber: box.order_number,
+    fromBoxNo: box.box_no,
+    boxSize,
+    worker: String(operatorName),
+    cards: cards.map((c) => ({ product_id: c.product_id, location_id: c.location_id, plan_qty: c.plan_qty, move_qty: c.move_qty })),
+  });
+
+  if (result.kind === 'ok') {
+    return NextResponse.json({ success: true, new_box_no: result.newBoxNo, box_size: result.boxSize, moved_qty: result.movedQty });
+  }
+  if (result.kind === 'rejected') {
+    // 아는 코드면 이쪽 문구, 아니면 로켓이 준 문구
+    const known = toStorageError(result.code ?? '');
+    const message = known.code !== 'UNKNOWN' ? known.message : (result.message || SPLIT_REJECTED_MESSAGE);
+    return rejected(result.code ?? known.code, message);
+  }
+  console.error(`와우출고 박스 나누기 (${box.order_number}-${box.box_no}) 로켓 ${result.kind}:`, result.message);
+  return result.kind === 'config'
+    ? fail(SPLIT_CONFIG_MESSAGE, 500)
+    : fail(SPLIT_UNKNOWN_MESSAGE, BAD_GATEWAY_STATUS);
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const { action, box_id, operator_name, product_id, location_id, plan_qty, found_qty, memo, box_size } = await request.json();
+    const { action, box_id, operator_name, product_id, location_id, plan_qty, found_qty, memo, box_size, cards } = await request.json();
 
     if (!operator_name) return fail('담당자를 선택해 주세요.');
     if (!isId(box_id)) return fail('box_id 가 필요합니다.');
+    if (action === 'split') return await splitBox(box_id, operator_name, box_size, cards);
     const card = { p_wow_box_id: box_id, p_product_id: product_id, p_location_id: location_id ?? null, p_plan_qty: plan_qty };
 
     let rpc;
@@ -207,7 +279,7 @@ export async function POST(request: NextRequest) {
     } else if (action === 'complete') {
       rpc = supabase.rpc('ft_wow_pick_found', { p_wow_box_id: box_id, p_operator_name: operator_name });
     } else {
-      return fail('action 은 open · find · memo · size · complete 중 하나입니다.');
+      return fail('action 은 open · find · memo · size · complete · split 중 하나입니다.');
     }
 
     const { data, error } = await rpc;

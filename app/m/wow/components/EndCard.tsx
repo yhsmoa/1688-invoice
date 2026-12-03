@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WowWorkCard } from '../../../storage/types';
 import { cardStatus, type DeckSummary } from '../utils/cardState';
+import { boxSizeName } from '../utils/boxSize';
 
 // ============================================================
 // EndCard — 카드 묶음의 마지막 장 (정리 + 작업완료)
@@ -72,7 +73,7 @@ const EndCard: React.FC<EndCardProps> = ({
         <div className="mwow-endbox">
           <div className="mwow-endbox-label">{t('mobile.wow.end.boxLabel')}</div>
           <button type="button" className="mwow-endbox-btn" disabled={busy} onClick={onChangeSize}>
-            <span><span aria-hidden="true">📦</span> {boxLabel} · {boxSize ?? t('mobile.wow.size.none')}</span>
+            <span><span aria-hidden="true">📦</span> {boxLabel} · {boxSizeName(boxSize, t)}</span>
             <small>{t('mobile.wow.end.changeSize')} ▾</small>
           </button>
         </div>

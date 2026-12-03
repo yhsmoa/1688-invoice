@@ -88,6 +88,11 @@ const STORAGE_ERROR_MESSAGE: Record<string, string> = {
   WOW_BAG_NOT_OPEN: '이미 출고준비된 마대이거나 없는 마대입니다. 새로고침 후 확인하세요.',
   WOW_BAG_PARTIAL: '마대는 통째로 출고준비해야 합니다. 그 마대의 박스를 모두 선택해 주세요.',
   WOW_NOT_PACKED: '부착완료 전이거나 이미 출고준비된 박스가 있습니다. 새로고침 후 확인하세요.',
+  // ── 와우출고 박스 나누기 (supabase/storage/019_wow_box_split.sql · 로켓 routes/rkWowSplit.js) ──
+  WOW_SPLIT_PENDING: '앞선 박스 나누기를 반영하는 중입니다. 잠시 후 다시 시도하세요.',
+  WOW_SPLIT_DOCS: '부착문서 · 동봉문서가 등록된 박스는 나눌 수 없습니다.',
+  WOW_SPLIT_BOX_EXISTS: '새 박스 번호가 그사이 쓰였습니다. 다시 시도하세요.',
+  WOW_SPLIT_STALE: '박스 내용이 로켓 발주서와 다릅니다. 새로고침 후 다시 시도하세요. 계속되면 한국 담당자에게 알려 주세요.',
 };
 
 /** 와우 박스 보호 트리거(WOW_BOX_LOCKED) — 스캔 저장 · 포장 철회 · 박스 이동 라우트도 같은 문구 */

@@ -8,15 +8,19 @@ import { useWowDeck } from '../hooks/useWowDeck';
 import { useDeckScroll } from '../hooks/useDeckScroll';
 import { firstUnmarked, formatMonthDay, hasLocation, nextUnmarked, summarize } from '../utils/cardState';
 import { boxLabel } from '../utils/orderCode';
+import { boxSizeName } from '../utils/boxSize';
 import { workErrorText } from '../utils/errorText';
 import { playOkSound, playShortSound } from '../../utils/sound';
-import { isWowWorkError, type WowWorkError } from '../utils/wowWorkApi';
+import { isWowWorkError, type WowWorkError, type WorkMoveRef } from '../utils/wowWorkApi';
+import { isSplitApplied } from '../utils/splitPlan';
 import WorkCard from './WorkCard';
 import EndCard from './EndCard';
 import ShortSheet from './ShortSheet';
 import MemoSheet from './MemoSheet';
 import ConfirmSheet from './ConfirmSheet';
 import SizeSheet from './SizeSheet';
+import SplitSheet from './SplitSheet';
+import SplitDoneSheet from './SplitDoneSheet';
 import './DeckScreen.css';
 
 // ============================================================
@@ -34,6 +38,10 @@ import './DeckScreen.css';
 //     받는 동안 화면은 그대로 두고, 받은 뒤 보던 카드 자리를 지킨 다음 다음 미처리 카드로 넘어간다
 //   · 메모는 그 카드만 고친다
 //   · 담는 박스의 크기는 머리의 [📦 크기 ▾] · 정리 카드의 버튼으로 바꾼다 (SizeSheet). 바뀌면 박스 라벨을 다시 뽑아야 한다
+//     크기는 창고에서 쓰는 이름으로 보여 준다 (비닐 · 100 ~ 160 이하 박스 — ../utils/boxSize.ts). 저장되는 값은 그대로다
+//   · 큰 상자로도 다 안 들어가면 크기 창의 [박스 나누기] (SplitSheet) — 지금 카드의 나머지와 뒤 카드를 새 박스로 넘긴다.
+//     새 박스 번호는 로켓이 정해 돌려준다 (SplitDoneSheet 로 알린다). 끝나면 카드를 새로 받는다 — 넘어간 카드는 이 박스에서 빠진다.
+//     응답을 받지 못하면 새로 받은 카드로 나뉘었는지 확인한다 (나뉘었으면 번호는 목록에서 본다)
 //   · [작업완료] 는 부족이 있거나 하나도 꺼내지 못했으면 먼저 묻는다
 //   · 저장에 실패하면 서버 문구 + 경고음 + 카드를 새로 받는다
 //   · 저장 · 새로고침은 한 번에 하나만 (겹치면 늦게 온 응답이 방금 받은 카드를 덮는다)
@@ -52,9 +60,16 @@ interface DeckScreenProps {
 /** [작업완료] 전에 묻는 까닭 — short = 부족이 있다 · none = 하나도 꺼내지 못했다 */
 type ConfirmKind = 'short' | 'none';
 
+/** 박스를 나눈 뒤 알릴 내용 — newLabel null = 번호를 받지 못했다 (나뉜 것은 카드로 확인함) */
+interface SplitNotice {
+  newLabel: string | null;
+  boxSize: string;
+  movedQty: number;
+}
+
 const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSizeChanged, notify }) => {
   const { t } = useTranslation();
-  const { deck, loadSeq, reload, open, find, saveMemo, changeSize, complete } = useWowDeck(box.box_id, operatorName);
+  const { deck, loadSeq, reload, open, find, saveMemo, changeSize, complete, splitBox } = useWowDeck(box.box_id, operatorName);
   const cards = useMemo(() => deck?.cards ?? [], [deck]);
   const summary = useMemo(() => summarize(cards), [cards]);
   /** 넘기는 장 수 = 카드 + 정리 카드 */
@@ -69,6 +84,9 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
   const [memoKey, setMemoKey] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<ConfirmKind | null>(null);
   const [sizeOpen, setSizeOpen] = useState(false);
+  /** 박스 나누기 — 기준 카드 (key) · 나눈 뒤의 안내 */
+  const [splitKey, setSplitKey] = useState<string | null>(null);
+  const [splitNotice, setSplitNotice] = useState<SplitNotice | null>(null);
 
   const label = boxLabel(box);
   /** 담는 박스의 크기 — 카드를 받은 뒤에는 서버가 준 값 */
@@ -78,6 +96,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
   const current: WowWorkCard | null = onEnd ? null : cards[index];
   const shortCard = shortKey ? cards.find((c) => c.key === shortKey) ?? null : null;
   const memoCard = memoKey ? cards.find((c) => c.key === memoKey) ?? null : null;
+  const splitIndex = splitKey ? cards.findIndex((c) => c.key === splitKey) : -1;
 
   // ============================================================
   // 한 번에 하나만 — 저장 · 새로고침이 겹치지 않게
@@ -262,7 +281,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
       onSizeChanged(result.size);
       if (!result.changed) return;
       playOkSound();
-      notify(t('mobile.wow.size.changed', { prev: result.prev ?? t('mobile.wow.size.none'), size: result.size }));
+      notify(t('mobile.wow.size.changed', { prev: boxSizeName(result.prev, t), size: boxSizeName(result.size, t) }));
     } catch (e) {
       const { gone } = await resync();
       if (!mountedRef.current) return;
@@ -271,6 +290,53 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
       else notify(workErrorText(e, t));
     }
   }), [run, changeSize, resync, onSizeChanged, onExit, notify, t]);
+
+  // ============================================================
+  // 박스 나누기 — 되든 안 되든 카드를 새로 받는다 (나뉘었으면 넘어간 카드가 이 박스에서 빠진다)
+  // ============================================================
+
+  // ── 크기 창의 [박스 나누기] — 지금 보는 카드를 기준으로 연다 ──
+  const handleSplitOpen = useCallback(() => {
+    if (!current || lockRef.current) return;
+    setSizeOpen(false);
+    setSplitKey(current.key);
+  }, [current]);
+
+  const handleSplit = useCallback((size: string, moves: WorkMoveRef[]) => run(async () => {
+    // 1) 요청 (다시 보내지 않는다 — 두 번 가면 두 번 나뉜다)
+    let notice: SplitNotice | null = null;
+    let failed: unknown = null;
+    try {
+      const done = await splitBox(size, moves);
+      notice = {
+        newLabel: boxLabel({ order_number: box.order_number, box_no: done.newBoxNo }),
+        boxSize: done.boxSize,
+        movedQty: done.movedQty,
+      };
+    } catch (e) {
+      failed = e;
+    }
+
+    // 2) 카드 새로 받기
+    const { fresh, gone } = await resync();
+    if (!mountedRef.current) return;
+    setSplitKey(null);
+
+    // 3) 응답을 받지 못했는데 새로 받은 카드가 보낸 대로 나뉘어 있다 = 나뉜 것이다 (새 번호만 모른다)
+    if (!notice && isWowWorkError(failed) && failed.network && fresh && isSplitApplied(fresh.cards, moves)) {
+      notice = { newLabel: null, boxSize: size, movedQty: moves.reduce((s, m) => s + m.move_qty, 0) };
+    }
+
+    if (notice) {
+      playOkSound();
+      setSplitNotice(notice);
+      if (!fresh) notify(t('mobile.wow.deck.reloadFail'));
+      return;
+    }
+    playErrorSound();
+    if (gone) onExit(workErrorText(gone, t));
+    else notify(workErrorText(failed, t));
+  }), [run, splitBox, resync, box.order_number, onExit, notify, t]);
 
   // ============================================================
   // 작업완료
@@ -335,7 +401,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
             aria-label={t('mobile.wow.size.title')}
             title={t('mobile.wow.size.title')}
           >
-            <span aria-hidden="true">📦</span> {boxSize ?? t('mobile.wow.size.none')} ▾
+            <span aria-hidden="true">📦</span> {boxSizeName(boxSize, t)} ▾
           </button>
           {headMeta && <small>{headMeta}</small>}
         </div>
@@ -457,7 +523,29 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
           current={boxSize}
           busy={busy}
           onPick={(size) => { handleSizePick(size); }}
+          canSplit={current !== null}
+          onSplit={handleSplitOpen}
           onClose={() => setSizeOpen(false)}
+        />
+      )}
+      {splitKey && splitIndex >= 0 && (
+        <SplitSheet
+          key={splitKey}
+          label={label}
+          cards={cards}
+          index={splitIndex}
+          busy={busy}
+          onSplit={(size, moves) => { handleSplit(size, moves); }}
+          onClose={() => setSplitKey(null)}
+          notify={notify}
+        />
+      )}
+      {splitNotice && (
+        <SplitDoneSheet
+          newLabel={splitNotice.newLabel}
+          boxSize={splitNotice.boxSize}
+          movedQty={splitNotice.movedQty}
+          onClose={() => setSplitNotice(null)}
         />
       )}
     </div>

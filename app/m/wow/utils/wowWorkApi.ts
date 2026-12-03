@@ -6,6 +6,7 @@ import type { WowWorkBox, WowWorkDeck } from '../../../storage/types';
 //   fetchWorkBoxes : 작업할 박스 목록
 //   fetchWorkDeck  : 박스 하나의 카드
 //   postWork       : open(들어옴) · find(찾음/부족/취소) · memo · size(박스 크기 변경) · complete(작업완료)
+//                    · split(박스 나누기 — 서버가 로켓에 요청한다. 로켓 응답을 못 받으면 network = true 로 온다)
 //
 //   실패는 모두 WowWorkError 로 던진다.
 //     · network = true  : 연결이 끊겼거나 서버가 죽음 (보낸 내용이 저장됐는지 모른다)
@@ -116,16 +117,22 @@ export interface WorkCardRef {
   plan_qty: number;
 }
 
+/** 새 박스로 옮길 카드 — 그 카드의 몫(plan_qty) 중 move_qty 개 (1 ~ plan_qty) */
+export interface WorkMoveRef extends WorkCardRef {
+  move_qty: number;
+}
+
 export type WorkAction =
   | { action: 'open' }
   | ({ action: 'find'; found_qty: number | null } & WorkCardRef)
   | ({ action: 'memo'; memo: string } & WorkCardRef)
   | { action: 'size'; box_size: string }
-  | { action: 'complete' };
+  | { action: 'complete' }
+  | { action: 'split'; box_size: string; cards: WorkMoveRef[] };
 
 /**
  * 저장 요청. retries 를 주면 연결 문제일 때만 그만큼 더 보낸다.
- * (complete 는 두 번 보내면 결과가 달라지므로 재시도하지 않는다)
+ * (complete · split 은 두 번 보내면 결과가 달라지므로 재시도하지 않는다)
  */
 export async function postWork(
   boxId: string,

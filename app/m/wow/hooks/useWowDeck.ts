@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import type { WowWorkCard, WowWorkDeck } from '../../../storage/types';
-import { fetchWorkDeck, postWork, SAVE_RETRIES, type WorkCardRef } from '../utils/wowWorkApi';
+import { fetchWorkDeck, postWork, SAVE_RETRIES, WowWorkError, type WorkCardRef, type WorkMoveRef } from '../utils/wowWorkApi';
 
 // ============================================================
 // useWowDeck — 박스 하나의 카드 + 저장
@@ -16,6 +16,9 @@ import { fetchWorkDeck, postWork, SAVE_RETRIES, type WorkCardRef } from '../util
 //   · saveMemo : 메모 저장 ('' = 지움). 메모는 카드 구성을 바꾸지 않아 그 카드만 고쳐 넣는다
 //   · changeSize : 담는 박스의 크기 변경. 카드는 그대로라 박스의 크기만 고쳐 넣는다
 //   · complete : [작업완료]
+//   · splitBox : [박스 나누기] — 고른 카드를 새 박스로 넘긴다 (새 박스 번호는 서버가 로켓에서 받아 온다).
+//                카드 구성이 바뀌므로 끝난 뒤에는 부르는 쪽이 reload 로 카드를 새로 받는다.
+//                두 번 보내면 박스가 두 번 나뉘므로 다시 보내지 않는다
 //
 //   보내는 몫(plan_qty)은 항상 받은 카드의 값 그대로다 (표시한 "여기엔 없음" 카드는 0 일 수 있다).
 //   실패는 그대로 던진다 (WowWorkError).
@@ -26,6 +29,13 @@ export interface SizeChange {
   prev: string | null;
   size: string;
   changed: boolean;
+}
+
+/** 박스 나누기 결과 — 새 박스의 번호 · 크기 · 넘어간 수량 */
+export interface SplitDone {
+  newBoxNo: number;
+  boxSize: string;
+  movedQty: number;
 }
 
 const cardRef = (card: WowWorkCard): WorkCardRef => ({
@@ -96,5 +106,16 @@ export function useWowDeck(boxId: string, operatorName: string) {
     await postWork(boxId, operatorName, { action: 'complete' });
   }, [boxId, operatorName]);
 
-  return { deck, loadSeq, reload, open, find, saveMemo, changeSize, complete };
+  // ── 박스 나누기 (결과를 읽을 수 없으면 "됐는지 모름" 으로 던진다 — 부르는 쪽이 카드를 새로 받아 확인한다) ──
+  const splitBox = useCallback(async (boxSize: string, moves: WorkMoveRef[]): Promise<SplitDone> => {
+    const res = await postWork(boxId, operatorName, { action: 'split', box_size: boxSize, cards: moves });
+    const { new_box_no: newBoxNo, box_size: size, moved_qty: movedQty } = res;
+    if (typeof newBoxNo !== 'number' || !Number.isInteger(newBoxNo)
+      || typeof size !== 'string' || typeof movedQty !== 'number' || !Number.isInteger(movedQty)) {
+      throw new WowWorkError('', { network: true });
+    }
+    return { newBoxNo, boxSize: size, movedQty };
+  }, [boxId, operatorName]);
+
+  return { deck, loadSeq, reload, open, find, saveMemo, changeSize, complete, splitBox };
 }

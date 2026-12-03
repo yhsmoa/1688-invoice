@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WowWorkBox } from '../../../storage/types';
 import { formatMonthDay, isBoxMarked } from '../utils/cardState';
+import { boxSizeName } from '../utils/boxSize';
 
 // ============================================================
 // BoxList — 목록 화면
@@ -134,7 +135,7 @@ const BoxList: React.FC<BoxListProps> = ({
             <span className="mwow-row-body">
               <span className="mwow-row-no">
                 {b.order_number}<span className="mwow-row-dash">-</span>{b.box_no}
-                {b.box_size && <span className="mwow-row-size">📦 {b.box_size}</span>}
+                {b.box_size && <span className="mwow-row-size">📦 {boxSizeName(b.box_size, t)}</span>}
               </span>
               <span className="mwow-row-meta">
                 {b.center || '-'} · {formatMonthDay(b.arrival_date) || '-'}
