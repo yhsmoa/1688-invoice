@@ -662,7 +662,12 @@
       "ship": "出库",
       "save": "保存",
       "create": "新建",
+      "attachDoc": "贴箱文件",
       "boxLabel": "唛头标签"
+    },
+    "attachDoc": {
+      "hint": "将 {{type}} 箱的贴箱文件 {{count}} 页合并为一个 PDF 下载 (每页标注唛头号)",
+      "error": "无法下载贴箱文件。"
     },
     "table": {
       "box": "箱号",

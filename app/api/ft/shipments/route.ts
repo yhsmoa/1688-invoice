@@ -3,6 +3,7 @@ import { supabase } from '../../../../lib/supabase';
 import { fetchIn } from '../storage/storageShared';
 import { requireShipmentWork, toShipmentWorkError } from '../../../../lib/shipmentWork';
 import { wowShippable } from '../../../storage/utils/wowStage';
+import { shipmentNoToDate } from '../../../../lib/shipmentNo';
 
 // ============================================================
 // GET /api/ft/shipments?user_id=X
@@ -25,7 +26,10 @@ export async function GET(request: NextRequest) {
       .from('ft_shipments')
       .select('id, shipment_no, date')
       .eq('user_id', userId)
-      .order('date', { ascending: false });
+      // 같은 출고일이면 나중에 만든 쉽먼트가 위 — 순서가 매번 같도록 id 까지
+      .order('date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true });
 
     if (error) throw error;
 
@@ -52,10 +56,12 @@ export async function GET(request: NextRequest) {
 //   와우출고 박스(supabase/storage/005_wow.sql)는 [서류준비] 단계부터, 박스 통째로만, 일반 박스와 다른 출고번호로 (409)
 //   쉽먼트 작업 중([작업시작] 을 누른 상태)일 때만 출고할 수 있다 (409 · supabase/shipment/004_shipment_work.sql)
 //
+// 출고일(ft_shipments.date) = 출고번호 끝 6자리(YYMMDD) — 서버가 꺼내 저장한다 (lib/shipmentNo)
+//   [출고] 를 누른 시각은 created_at 에 따로 남는다. 날짜가 아닌 6자리면 400
+//
 // Body: {
 //   user_id: string,
-//   shipment_no: string,        // 'SH' + user_code + 6자리숫자
-//   date: string,               // yyyy-mm-dd
+//   shipment_no: string,        // 'SH' + user_code + 출고일 6자리(YYMMDD)
 //   fulfillment_ids: string[],  // 체크된 ft_fulfillments.id 목록
 //   box_codes: string[],        // 체크된 행의 고유 box_code 목록
 //   operator_name?: string,     // 처리 담당자 (작업을 끝낸 사람으로 남는다)
@@ -66,11 +72,19 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { user_id, shipment_no, date, fulfillment_ids, box_codes, operator_name } = body;
+    const { user_id, shipment_no, fulfillment_ids, box_codes, operator_name } = body;
 
     if (!user_id || !shipment_no) {
       return NextResponse.json(
         { success: false, error: 'user_id와 shipment_no는 필수입니다.' },
+        { status: 400 }
+      );
+    }
+
+    const shipDate = typeof shipment_no === 'string' ? shipmentNoToDate(shipment_no) : null;
+    if (!shipDate) {
+      return NextResponse.json(
+        { success: false, error: '출고번호 끝 6자리가 날짜(YYMMDD)가 아닙니다.' },
         { status: 400 }
       );
     }
@@ -98,7 +112,7 @@ export async function POST(request: NextRequest) {
       .insert({
         user_id,
         shipment_no,
-        date: date || new Date().toISOString().slice(0, 10),
+        date: shipDate,
       })
       .select('id, shipment_no')
       .single();

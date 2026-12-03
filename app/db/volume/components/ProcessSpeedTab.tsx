@@ -41,8 +41,10 @@ import {
 
 const nf = (n: number) => n.toLocaleString('ko-KR');
 
+// 'shipment' 는 [출고] 를 누른 시각(ft_shipments.created_at) 기준 — 출고번호 날짜(ft_shipments.date)와
+// 1~2일 다를 수 있어 '출고일' 과 구분해 부른다 (supabase/shipment/006_shipment_date_from_no.sql)
 const BASIS_LABEL: Record<SpeedBasis, string> = {
-  shipment: '출고일',
+  shipment: '출고 처리일',
   confirmed: '확정일',
 };
 

@@ -28,6 +28,8 @@ export interface ShipmentV2Row {
   master_box_code: string | null;
   /** 합배송이면 마스터 박스 타입, 아니면 자기 박스 타입 — 이동요청 처리 판정 기준 */
   effective_box_type: string | null;
+  /** 고객(purchase-agent)이 [출고지 등록] 으로 이 박스에 부착문서 PDF 를 올렸는지 — [부착문서] 대상 */
+  has_attach_doc: boolean;
   order_item_id: string | null;
   /** [생성] 으로 만든 부자재 행이면 ft_shipment_manual_items.id */
   manual_item_id: string | null;

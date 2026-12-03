@@ -667,7 +667,12 @@
       "ship": "출고",
       "save": "저장",
       "create": "생성",
+      "attachDoc": "부착문서",
       "boxLabel": "마킹라벨"
+    },
+    "attachDoc": {
+      "hint": "{{type}} 박스의 부착문서 {{count}}장을 한 PDF 로 받기 (장마다 마킹번호 표시)",
+      "error": "부착문서를 받지 못했습니다."
     },
     "table": {
       "box": "박스번호",

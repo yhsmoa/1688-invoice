@@ -38,7 +38,7 @@
 | 배송 | 1688 주문일시 `ordered_at` | 배송완료 추정 시각 `delivered_at` (Part 3 이력 테이블) | `im_1688_delivery_history` ↔ `ft_order_items."1688_order_id"` | 이력 시작(2026-09-22) 이후 주문부터 누적. 과거 주차는 빈칸 |
 | 입고 | 배송완료 `delivered_at` | 첫 ARRIVAL `created_at` (항목당 ARRIVAL 평균 1.01행) | inbounds + 이력 테이블 | 배송 단계와 같은 범위. 업로드 지연으로 ARRIVAL 이 `delivered_at` 보다 앞설 수 있음 → Part 3-5 규칙으로 보정 |
 | 포장 | 해당 PACKED 이전의 **마지막 ARRIVAL** `created_at` — 세트(`set_total > 1`)는 같은 `product_id` 형제 항목의 ARRIVAL 까지 포함(세트는 전부 도착해야 포장 가능, `confirmDone` 의 product_id 기준과 일치) | PACKED `created_at` (PACKED 행 단위, 항목당 평균 1.07행, 1,175항목이 다회 포장) | inbounds + outbounds | 전체 (ARRIVAL 없이 PACKED 된 행 0건 확인) |
-| 출고 | PACKED `created_at` | `ft_shipments.created_at` (출고 버튼 클릭 시각, 기본) 또는 `ft_shipment_details.confirmed_at` (기준일 토글) | outbounds.shipment_id → shipments | 전체. 144건 모두 `created_at` KST 날짜 = `date` 확인 → 기존 탭의 `date` 기준과 일관되며 시각 정밀도만 높음 |
+| 출고 | PACKED `created_at` | `ft_shipments.created_at` (출고 버튼 클릭 시각, 기본) 또는 `ft_shipment_details.confirmed_at` (기준일 토글) | outbounds.shipment_id → shipments | 전체. 144건 모두 `created_at` KST 날짜 = `date` 확인 → 기존 탭의 `date` 기준과 일관되며 시각 정밀도만 높음. **2026-12-03 이후 `date` = 출고번호 끝 6자리(YYMMDD, `supabase/shipment/006`)라 `created_at` 과 1~2일 다를 수 있다 — 이 단계는 실제 처리 시각인 `created_at` 을 그대로 쓴다** |
 
 공통: 음수 duration(시각 역전)은 제외하고 `n_skipped` 로 응답(현재 데이터엔 포장 > 출고 역전 0건). 조인 키 `"1688_order_id"` 는 `trim` 후 비교(현재 공백 오염 0건이지만 방어).
 

@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
 //     · 담지 않은 박스의 줄에는 꺼낼 선반(allocs)을 붙인다 — 저장된 선반 배정 그대로 (011_wow_alloc.sql)
 //     · 박스 출고 = 그 박스 줄들이 가리키는 포장 행(ft_wow_items.outbound_id)이 전부 shipment_id 를 가짐
 //       (마킹 상자는 [출고준비완료] 때 정해지고 마대면 여러 박스가 한 상자를 쓴다 — 박스 단위로는 줄의 포장 행을 본다)
-//       출고 시각 = 그 쉽먼트들의 생성 시각 중 가장 늦은 것 (ft_wow_order_state 와 같은 기준)
+//       출고 시각(shipped_at) = 그 쉽먼트들의 생성 시각 중 가장 늦은 것 (ft_wow_order_state 와 같은 기준) — 목록에서 뺄 때만 쓴다
+//       출고일(shipped_date)  = 그 쉽먼트들의 출고일(ft_shipments.date = 출고번호 6자리) 중 가장 늦은 것 — 화면에 보인다
 //   POST { action, operator_name, … }
 //     박스 하나 — + user_id, wow_box_id
 //       cancel : [작업 취소]     작업중 → 신규           rpc ft_wow_work_cancel (모바일 작업 기록도 지운다)
@@ -111,18 +112,23 @@ interface FindRow {
 interface ShipState {
   shipped: boolean;
   shipped_at: string | null;
+  shipped_date: string | null;
   shipment_no: string | null;
 }
 
-const NOT_SHIPPED: ShipState = { shipped: false, shipped_at: null, shipment_no: null };
+const NOT_SHIPPED: ShipState = { shipped: false, shipped_at: null, shipped_date: null, shipment_no: null };
+
+/** 비어 있지 않은 값 중 가장 큰 것 (ISO 시각 · 날짜 · 쉽먼트 번호는 글자 순 = 시간 순) */
+const latest = (values: (string | null | undefined)[]): string | null =>
+  values.filter((v): v is string => !!v).sort().pop() ?? null;
 
 // ── 와우 박스별 출고 상태 — 줄이 가리키는 포장 행이 있고 전부 출고됐을 때만 출고 ──
 async function loadShipStates(items: ItemRow[]): Promise<Map<string, ShipState>> {
   const packed = await fetchIn<PackedRow>(
     'ft_fulfillment_outbounds', 'id, shipment_id, shipment_no', 'id', items.map((i) => i.outbound_id ?? ''));
-  const shipments = await fetchIn<{ id: string; created_at: string }>(
-    'ft_shipments', 'id, created_at', 'id', packed.map((o) => o.shipment_id ?? ''));
-  const createdAt = new Map(shipments.map((s) => [s.id, s.created_at]));
+  const shipments = await fetchIn<{ id: string; created_at: string; date: string }>(
+    'ft_shipments', 'id, created_at, date', 'id', packed.map((o) => o.shipment_id ?? ''));
+  const shipmentById = new Map(shipments.map((s) => [s.id, s]));
   const packedById = new Map(packed.map((o) => [o.id, o]));
 
   const rowsByBox = new Map<string, PackedRow[]>();
@@ -137,12 +143,12 @@ async function loadShipStates(items: ItemRow[]): Promise<Map<string, ShipState>>
   const states = new Map<string, ShipState>();
   for (const [boxId, rows] of rowsByBox) {
     if (rows.some((o) => !o.shipment_id)) continue;
-    const times = rows.map((o) => createdAt.get(o.shipment_id ?? '') ?? '').filter(Boolean).sort();
-    const numbers = rows.map((o) => o.shipment_no ?? '').filter(Boolean).sort();
+    const boxShipments = rows.map((o) => shipmentById.get(o.shipment_id ?? ''));
     states.set(boxId, {
       shipped: true,
-      shipped_at: times[times.length - 1] ?? null,
-      shipment_no: numbers[numbers.length - 1] ?? null,
+      shipped_at: latest(boxShipments.map((s) => s?.created_at)),
+      shipped_date: latest(boxShipments.map((s) => s?.date)),
+      shipment_no: latest(rows.map((o) => o.shipment_no)),
     });
   }
   return states;
@@ -248,6 +254,7 @@ export async function GET(request: NextRequest) {
         bag_no: b?.bag_id ? bagNoById.get(b.bag_id) ?? null : null,
         ready_by: b?.ready_by ?? null,
         shipped_at: ship.shipped_at,
+        shipped_date: ship.shipped_date,
         shipment_no: ship.shipment_no,
       });
     }

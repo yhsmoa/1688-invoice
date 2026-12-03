@@ -153,6 +153,9 @@ interface BoxInfoRow {
   size: string | null;
   master_box_id: string | null;
   master_box_code: string | null;
+  /** 고객 [출고지 등록] — 등록 기록 · 부착문서 PDF 의 장 (supabase/shipment/005_box_destinations.sql) */
+  dest_reg_id: string | null;
+  dest_doc_page: number | null;
 }
 
 interface MoveRequestRow {
@@ -173,7 +176,7 @@ interface MoveRequestRow {
 //   행 1개 = 포장 행 1건. 상품 정보는 둘 중 하나에서 온다.
 //     · order_item_id  → ft_order_items (일반 주문 상품)
 //     · manual_item_id → ft_shipment_manual_items ([생성] 으로 추가한 부자재)
-//   + ft_box_info (box_info_id 기준) → 박스 사이즈·타입·합배송 마스터
+//   + ft_box_info (box_info_id 기준) → 박스 사이즈·타입·합배송 마스터·부착문서 유무
 //   + invoiceManager-Customs → 품목 영문명
 //   + ft_move_requests (미출고 목록일 때) → 고객 미처리 이동요청
 //   + 전체 수량 / 입고 수량 계산
@@ -352,7 +355,7 @@ export async function GET(request: NextRequest) {
     //   box_info_id 가 없는 과거 출고 행(149건, 2026-10-29)만 box_code 로 보조 조회.
     const boxInfoIds = uniq(fulfillments.map((f) => f.box_info_id));
     const legacyBoxCodes = uniq(fulfillments.filter((f) => !f.box_info_id).map((f) => f.box_code));
-    const BOX_SELECT = 'id, box_code, type, size, master_box_id, master_box_code';
+    const BOX_SELECT = 'id, box_code, type, size, master_box_id, master_box_code, dest_reg_id, dest_doc_page';
 
     const [boxById, boxByCodeRows] = await Promise.all([
       boxInfoIds.length > 0 ? batchIn<BoxInfoRow>('ft_box_info', BOX_SELECT, 'id', boxInfoIds) : Promise.resolve([]),
@@ -458,6 +461,8 @@ export async function GET(request: NextRequest) {
         master_box_code: box?.master_box_code || null,
         /** 합배송이면 마스터 박스 타입, 아니면 자기 박스 타입 (이동요청 처리 판정과 같은 기준) */
         effective_box_type: masterType ?? box?.type ?? null,
+        /** 고객이 이 박스에 부착문서 PDF 를 등록했는지 — [부착문서] 대상 */
+        has_attach_doc: !!(box?.dest_reg_id && box.dest_doc_page),
         order_item_id: ff.order_item_id,
         manual_item_id: ff.manual_item_id,
         quantity: ff.quantity,

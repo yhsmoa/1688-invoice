@@ -28,6 +28,11 @@ export function formatDateTime(iso: string | null | undefined): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+// ── 날짜만 있는 값 'YYYY-MM-DD' → 'MM-DD' (시각 변환 없이 그대로 자른다) ──
+export function formatMonthDay(date: string | null | undefined): string {
+  return date && /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(5, 10) : '';
+}
+
 // ── 옵션 표시 (한국어 / 중국어) ──
 export const joinOptions = (...parts: (string | null | undefined)[]): string =>
   parts.map((p) => p?.trim()).filter(Boolean).join(' / ');

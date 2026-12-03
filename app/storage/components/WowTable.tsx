@@ -3,7 +3,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WowLine, WowStage } from '../types';
-import { formatDateTime } from '../utils/storageFormat';
+import { formatDateTime, formatMonthDay } from '../utils/storageFormat';
 import { WOW_PICKED_STAGES } from '../utils/wowStage';
 import ProductCell from './ProductCell';
 
@@ -168,7 +168,7 @@ const WowTable: React.FC<WowTableProps> = ({
         <span className="wow-shipped">
           <Icon d={ICON.truck} />
           {head.shipment_no}
-          <span className="wow-muted">{t('storage.wow.shippedAt', { time: formatDateTime(head.shipped_at) })}</span>
+          <span className="wow-muted">{t('storage.wow.shippedAt', { time: formatMonthDay(head.shipped_date) })}</span>
         </span>
       );
     }

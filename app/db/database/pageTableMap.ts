@@ -173,6 +173,7 @@ export const PAGE_TABLE_MAP: PageGroup[] = [
           { route: '/api/ft/shipment-v2', tables: ['ft_order_items', 'ft_shipment_manual_items', 'ft_box_info', 'ft_fulfillment_outbounds', 'ft_fulfillment_inbounds', 'ft_move_requests', 'invoiceManager-Customs', 'ft_cp_item', 'ft_cp_shipment_size'] },
           { route: '/api/ft/shipment-v2/move', tables: ['ft_box_info', 'ft_fulfillment_outbounds'] },
           { route: '/api/ft/shipment-v2/manual', tables: ['ft_shipment_manual_items', 'ft_fulfillment_outbounds', 'ft_box_info'] },
+          { route: '/api/ft/shipment-v2/attach-docs', tables: ['ft_box_info', 'ft_box_dest_regs'] },
           { route: '/api/ft/move-requests/[id]/complete', tables: ['ft_move_requests', 'ft_fulfillment_outbounds', 'ft_box_info'] },
           { route: '/api/ft/order-items', tables: ['ft_order_items'] },
           { route: '/api/ft/box-info', tables: ['ft_box_info', 'ft_fulfillment_outbounds'] },
@@ -182,7 +183,7 @@ export const PAGE_TABLE_MAP: PageGroup[] = [
           { route: '/api/get-customs-data', tables: ['invoiceManager-Customs'] },
           { route: '/api/hr/workers', tables: ['invoiceManager_employees'] },
         ],
-        note: '카드(A/B/C/P/X/요청) · 영문 품목 · 박스 사이즈 수정 · 고객 이동요청 처리완료(rpc ft_move_request_complete) · [생성] 부자재 행(rpc ft_shipment_manual_create) · [박스라벨] PDF',
+        note: '카드(A/B/C/P/X/요청) · 영문 품목 · 박스 사이즈 수정 · 고객 이동요청 처리완료(rpc ft_move_request_complete) · [생성] 부자재 행(rpc ft_shipment_manual_create) · [박스라벨] PDF · [부착문서] 고객이 출고지 등록(purchase-agent, rpc ft_box_dest_register)으로 올린 PDF 를 타입별로 모아 받기 — Storage 버킷 box-docs',
       },
       {
         name: '출고완료',

@@ -2,12 +2,15 @@
 
 import React, { useState } from 'react';
 import type { ShipmentV2Row } from '../types';
+import { SHIPMENT_DATE_DIGITS, shipDateOffsetDays, shipDigitsToDate } from '../../../lib/shipmentNo';
 
 // ============================================================
 // ShipModal — 출고 처리 (ShipmentV2.tsx 에서 분리, 동작 동일)
 //
-//   쉽먼트 번호 = 'SH' + user_code + 6자리 숫자
-//   저장: POST /api/ft/shipments { user_id, shipment_no, date, fulfillment_ids, box_codes }
+//   쉽먼트 번호 = 'SH' + user_code + 출고일 6자리(YYMMDD) — 출고일은 이 6자리가 기준이다 (lib/shipmentNo)
+//   출고일이 오늘에서 SHIP_DATE_CONFIRM_DAYS 일보다 멀면 한 번 더 묻는다 (오타 방지)
+//   저장: POST /api/ft/shipments { user_id, shipment_no, fulfillment_ids, box_codes }
+//     → 출고일(ft_shipments.date)은 서버가 출고번호에서 꺼내 저장한다
 //     → 출고된 행의 미처리 이동요청은 서버가 CANCELLED(shipped) 로 닫는다
 //     → 쉽먼트 작업도 서버가 끝낸다 (응답 work_ended — 끝내지 못했으면 false)
 // ============================================================
@@ -23,16 +26,21 @@ interface ShipModalProps {
   onShipped: (workEnded: boolean) => void;
 }
 
-const SHIP_INPUT_LENGTH = 6;
-const SHIP_INPUT_PATTERN = /^\d{6}$/;
+const SHIP_INPUT_LENGTH = SHIPMENT_DATE_DIGITS;
+/** 출고일이 오늘에서 이 일수보다 멀면 한 번 더 묻는다 — 6자리 오타로 통계 · 출고 기록 날짜가 틀어지지 않게 */
+const SHIP_DATE_CONFIRM_DAYS = 7;
 
 const ShipModal: React.FC<ShipModalProps> = ({ userId, userCode, rows, operatorName, onClose, onShipped }) => {
   const [shipInput, setShipInput] = useState('');
   const [isShipping, setIsShipping] = useState(false);
 
+  /** 입력한 6자리의 출고일 — 6자리를 다 채웠는데 없는 날짜면 null */
+  const shipDate = shipInput.length === SHIP_INPUT_LENGTH ? shipDigitsToDate(shipInput) : null;
+  const invalidDate = shipInput.length === SHIP_INPUT_LENGTH && !shipDate;
+
   const handleConfirm = async () => {
-    if (!SHIP_INPUT_PATTERN.test(shipInput)) {
-      alert('6자리 숫자를 입력해주세요.');
+    if (!shipDate) {
+      alert('출고일 6자리(YYMMDD)를 입력해주세요. 예) 261202');
       return;
     }
     if (!userCode) {
@@ -40,6 +48,12 @@ const ShipModal: React.FC<ShipModalProps> = ({ userId, userCode, rows, operatorN
       return;
     }
     if (isShipping) return;
+
+    const offset = shipDateOffsetDays(shipDate);
+    if (Math.abs(offset) > SHIP_DATE_CONFIRM_DAYS) {
+      const when = offset > 0 ? `${offset}일 뒤` : `${-offset}일 전`;
+      if (!window.confirm(`출고일 ${shipDate} 은 오늘보다 ${when}입니다. 이 날짜로 출고할까요?`)) return;
+    }
 
     const shipmentNo = `SH${userCode}${shipInput}`;
     const fulfillmentIds = rows.map((r) => r.id);
@@ -53,7 +67,6 @@ const ShipModal: React.FC<ShipModalProps> = ({ userId, userCode, rows, operatorN
         body: JSON.stringify({
           user_id: userId,
           shipment_no: shipmentNo,
-          date: new Date().toISOString().slice(0, 10),
           fulfillment_ids: fulfillmentIds,
           box_codes: boxCodes,
           operator_name: operatorName || null,
@@ -80,10 +93,13 @@ const ShipModal: React.FC<ShipModalProps> = ({ userId, userCode, rows, operatorN
         <h3 className="shipment-v2-modal-title">출고 처리</h3>
         <p className="shipment-v2-modal-desc">선택된 {rows.length}개 항목을 출고합니다.</p>
         <div className="shipment-v2-modal-field">
-          <label>쉽먼트 번호 (6자리 숫자)</label>
+          <label>쉽먼트 번호 (출고일 6자리 YYMMDD)</label>
           <div className="shipment-v2-ship-preview">
             SH{userCode || '??'}{shipInput || '______'}
           </div>
+          <p className={`shipment-v2-ship-date ${invalidDate ? 'shipment-v2-ship-date--error' : ''}`}>
+            {shipDate ? `출고일 ${shipDate}` : invalidDate ? '없는 날짜입니다' : ' '}
+          </p>
           <input
             type="text"
             className="shipment-v2-ship-input"
@@ -93,7 +109,7 @@ const ShipModal: React.FC<ShipModalProps> = ({ userId, userCode, rows, operatorN
             maxLength={SHIP_INPUT_LENGTH}
             autoFocus
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && shipInput.length === SHIP_INPUT_LENGTH) handleConfirm();
+              if (e.key === 'Enter' && shipDate) handleConfirm();
             }}
           />
         </div>
@@ -102,7 +118,7 @@ const ShipModal: React.FC<ShipModalProps> = ({ userId, userCode, rows, operatorN
           <button
             className="shipment-v2-modal-confirm shipment-v2-modal-confirm--danger"
             onClick={handleConfirm}
-            disabled={shipInput.length !== SHIP_INPUT_LENGTH || isShipping}
+            disabled={!shipDate || isShipping}
           >
             {isShipping ? '처리 중...' : '출고'}
           </button>

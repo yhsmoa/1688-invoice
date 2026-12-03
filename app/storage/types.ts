@@ -192,8 +192,10 @@ export interface WowLine extends StorageProductInfo {
   ready_by: string | null;
   /** 이 박스의 포장 행이 전부 출고됨 */
   shipped: boolean;
-  /** 출고 시각 · 쉽먼트 번호 (출고 전이면 null) */
+  /** [출고] 를 누른 시각 (출고 전이면 null) — 오래된 출고 박스를 목록에서 빼는 데 쓴다 */
   shipped_at: string | null;
+  /** 출고일 'YYYY-MM-DD' = 쉽먼트 번호의 6자리 (ft_shipments.date · 출고 전이면 null) — 화면에 보이는 날짜 */
+  shipped_date: string | null;
   shipment_no: string | null;
 }
 

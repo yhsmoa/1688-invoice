@@ -11,6 +11,7 @@ import WowStageTabs from '../components/WowStageTabs';
 import WowTable, { type WowBox } from '../components/WowTable';
 import WowToolbar, { type WowDocKind, type WowTool } from '../components/WowToolbar';
 import type { WowLine, WowStage } from '../types';
+import { downloadPost } from '../utils/downloadPost';
 import { playErrorSound } from '../utils/storageFormat';
 import { printWowBoxLabels } from '../utils/printWowBoxLabels';
 import { toMarkingEntries } from '../utils/wowMarkingLabels';
@@ -73,18 +74,6 @@ const bySeq = (a: WowBox, b: WowBox) =>
   (a.lines[0].ship_seq ?? BIG) - (b.lines[0].ship_seq ?? BIG)
   || String(a.lines[0].box_code ?? '').localeCompare(String(b.lines[0].box_code ?? ''));
 const STAGE_ORDER: Partial<Record<WowStage, (a: WowBox, b: WowBox) => number>> = { seq: bySeq, pack: bySeq, ready: bySeq };
-
-/** POST 응답으로 온 파일을 내려받는다. 실패하면 서버 문구(없으면 fallback)로 throw */
-async function downloadPost(url: string, body: unknown, filename: string, fallback: string) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || fallback);
-  const href = URL.createObjectURL(await res.blob());
-  const a = document.createElement('a');
-  a.href = href;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(href);
-}
 
 const Wow: React.FC = () => {
   const { t } = useTranslation();

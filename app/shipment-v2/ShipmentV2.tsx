@@ -6,6 +6,7 @@ import ExcelJS from 'exceljs';
 import TopsideMenu from '../../component/TopsideMenu';
 import LeftsideMenu from '../../component/LeftsideMenu';
 import { useFtUsers } from '../import-product-v2/hooks/useFtData';
+import AttachDocButtons from './components/AttachDocButtons';
 import BoxLabelPrintModal from './components/BoxLabelPrintModal';
 import ManualItemModal from './components/ManualItemModal';
 import MergeModal from './components/MergeModal';
@@ -38,7 +39,8 @@ import './ShipmentV2.css';
 //
 //   [헤더]   제목 · 총 건수 · 처리 담당자 · 사용자
 //   [타입 바] 전체 / A / B / C / P / X / 이동요청      components/TypeBoardCards
-//   [액션]   작업시작(작업취소) | 품목 분류 · 엑셀 | 이동 · 합배송 | 생성 · 마킹라벨 …… 저장 · 출고
+//   [액션]   작업시작(작업취소) | 품목 분류 · 엑셀 | 이동 · 합배송 · 생성 | 부착문서 A · B · C | 마킹라벨 …… 저장 · 출고
+//            부착문서 = 고객이 [출고지 등록] 으로 올린 PDF 를 박스 타입별로 모아 받기  components/AttachDocButtons
 //   [작업]   작업시작 전 안내 / 작업 중 표시 한 줄
 //   [필터]   품목 / 사이즈 불일치                        components/SummaryFilterBar
 //   [표]     박스별 묶음, 페이지와 함께 스크롤           components/ShipmentTable
@@ -402,7 +404,7 @@ const ShipmentV2: React.FC = () => {
     closeAndRefetch();
   };
 
-  // ── 마킹라벨 출력 대상: 체크 있으면 체크 행, 없으면 보이는 행 ──
+  // ── 마킹라벨 · 부착문서 출력 대상: 체크 있으면 체크 행, 없으면 보이는 행 ──
   const labelTargetRows = useMemo(
     () => (checkedIds.size > 0 ? selectedRows : visibleIndices.map((i) => rows[i])),
     [checkedIds, selectedRows, visibleIndices, rows]
@@ -463,7 +465,7 @@ const ShipmentV2: React.FC = () => {
               <TypeBoardCards summary={boardSummary} board={board} onBoardChange={setBoard} />
             )}
 
-            {/* ── 액션 바: [작업시작|작업취소] [품목 분류 · 엑셀] [이동 · 합배송] [생성 · 마킹라벨]  ……  [저장] [출고] ── */}
+            {/* ── 액션 바: [작업시작|작업취소] [품목 분류 · 엑셀] [이동 · 합배송 · 생성] [부착문서 A · B · C] [마킹라벨]  ……  [저장] [출고] ── */}
             {/*    작업시작 전에는 [작업시작] 만 눌린다 */}
             <div className="sv2-toolbar">
               <div className="sv2-toolbar-group">
@@ -496,14 +498,15 @@ const ShipmentV2: React.FC = () => {
                   <button className="sv2-btn" onClick={() => setModal('merge')} disabled={!working}>
                     {t('shipmentV2.buttons.merge')}
                   </button>
-                </div>
-                <div className="sv2-btn-group">
                   <button className="sv2-btn" onClick={() => setModal('manual')} disabled={!working}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                       <path d="M12 5v14M5 12h14" />
                     </svg>
                     {t('shipmentV2.buttons.create')}
                   </button>
+                </div>
+                <AttachDocButtons targetRows={labelTargetRows} userCode={selectedUserCode} disabled={!working} />
+                <div className="sv2-btn-group">
                   <button className="sv2-btn" onClick={() => setModal('boxLabel')} disabled={!working || rows.length === 0}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />

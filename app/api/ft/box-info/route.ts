@@ -212,11 +212,20 @@ export async function DELETE(request: NextRequest) {
 //
 //   · 허용 목록 밖 컬럼이 하나라도 있으면 400 (id·user_id·box_code 등 식별 컬럼 보호)
 //   · size 는 "가로x세로x높이" (cm, 숫자 1~3자리) 또는 null(비우기)
+//   · 합배송 거절은 DB 트리거가 한다 — 아래 TRIGGER_ERROR_MESSAGES 로 409 안내
 // ============================================================
 const PATCHABLE_BOX_FIELDS = new Set([
   'size', 'weight', 'status', 'master_box_id', 'master_box_code', 'shipment_id',
 ]);
 const BOX_SIZE_PATTERN = /^\d{1,3}x\d{1,3}x\d{1,3}$/;
+
+// ── DB 트리거 오류 → 안내 문구 ──
+//   WOW_BOX_LOCKED  : 와우출고 박스가 끼면 거절 (supabase/storage/005_wow.sql)
+//   BOX_DEST_LOCKED : 출고지가 등록된 박스를 하위 박스로 넣으면 거절 (supabase/shipment/007_box_dest_guards.sql)
+const TRIGGER_ERROR_MESSAGES: Record<string, string> = {
+  WOW_BOX_LOCKED: WOW_BOX_LOCKED_MESSAGE,
+  BOX_DEST_LOCKED: '고객이 출고지를 등록한 박스는 다른 박스에 합칠 수 없습니다. 고객에게 출고지 등록을 지워 달라고 한 뒤 합배송해 주세요.',
+};
 
 export async function PATCH(request: NextRequest) {
   try {
@@ -266,9 +275,10 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('ft_box_info PATCH 오류:', error);
-    // 합배송에 와우출고 박스가 끼면 트리거가 거절 (supabase/storage/005_wow.sql)
-    if (String((error as Record<string, unknown>)?.message ?? '').includes('WOW_BOX_LOCKED')) {
-      return NextResponse.json({ success: false, error: WOW_BOX_LOCKED_MESSAGE }, { status: 409 });
+    const message = String((error as Record<string, unknown>)?.message ?? '');
+    const lockedCode = Object.keys(TRIGGER_ERROR_MESSAGES).find((code) => message.includes(code));
+    if (lockedCode) {
+      return NextResponse.json({ success: false, error: TRIGGER_ERROR_MESSAGES[lockedCode] }, { status: 409 });
     }
     return NextResponse.json(
       { success: false, error: 'ft_box_info 수정 중 오류가 발생했습니다.', details: (error as Record<string, unknown>)?.message ?? JSON.stringify(error) },
