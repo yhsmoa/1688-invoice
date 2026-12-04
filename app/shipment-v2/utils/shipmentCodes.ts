@@ -18,6 +18,10 @@ export const getBadgeClass = (code: string): string => {
   }
 };
 
+// ── 출고지 처리 방식 (ft_box_info.dest_method — 고객이 purchase-agent [출고지 등록] 에서 고른 값) ──
+/** 롯데택배 — [운송장 출력] 대상 (화면의 건수 · 서버의 엑셀이 같은 값을 본다) */
+export const DEST_METHOD_LOTTE = 'LOTTE';
+
 // ============================================================
 // 쉽먼트 에러 (상품 사이즈 코드 ≠ 박스 타입)
 //   A상품→A박스, B→B, C→C, P→P, X→X 가 정상.

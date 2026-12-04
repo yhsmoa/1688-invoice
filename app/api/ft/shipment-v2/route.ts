@@ -156,6 +156,8 @@ interface BoxInfoRow {
   /** 고객 [출고지 등록] — 등록 기록 · 부착문서 PDF 의 장 (supabase/shipment/005_box_destinations.sql) */
   dest_reg_id: string | null;
   dest_doc_page: number | null;
+  /** 고객이 고른 처리 방식 LOTTE / WOORI / COMBINED / ETC (출고지 없으면 null) */
+  dest_method: string | null;
 }
 
 interface MoveRequestRow {
@@ -355,7 +357,7 @@ export async function GET(request: NextRequest) {
     //   box_info_id 가 없는 과거 출고 행(149건, 2026-10-29)만 box_code 로 보조 조회.
     const boxInfoIds = uniq(fulfillments.map((f) => f.box_info_id));
     const legacyBoxCodes = uniq(fulfillments.filter((f) => !f.box_info_id).map((f) => f.box_code));
-    const BOX_SELECT = 'id, box_code, type, size, master_box_id, master_box_code, dest_reg_id, dest_doc_page';
+    const BOX_SELECT = 'id, box_code, type, size, master_box_id, master_box_code, dest_reg_id, dest_doc_page, dest_method';
 
     const [boxById, boxByCodeRows] = await Promise.all([
       boxInfoIds.length > 0 ? batchIn<BoxInfoRow>('ft_box_info', BOX_SELECT, 'id', boxInfoIds) : Promise.resolve([]),
@@ -463,6 +465,8 @@ export async function GET(request: NextRequest) {
         effective_box_type: masterType ?? box?.type ?? null,
         /** 고객이 이 박스에 부착문서 PDF 를 등록했는지 — [부착문서] 대상 */
         has_attach_doc: !!(box?.dest_reg_id && box.dest_doc_page),
+        /** 고객이 고른 처리 방식 — [운송장 출력] 은 롯데택배(LOTTE) 박스만 */
+        dest_method: box?.dest_method ?? null,
         order_item_id: ff.order_item_id,
         manual_item_id: ff.manual_item_id,
         quantity: ff.quantity,

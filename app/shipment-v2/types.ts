@@ -30,6 +30,8 @@ export interface ShipmentV2Row {
   effective_box_type: string | null;
   /** 고객(purchase-agent)이 [출고지 등록] 으로 이 박스에 부착문서 PDF 를 올렸는지 — [부착문서] 대상 */
   has_attach_doc: boolean;
+  /** 고객이 [출고지 등록] 에서 고른 처리 방식 LOTTE / WOORI / COMBINED / ETC (출고지 없으면 null) — [운송장 출력] 은 LOTTE 만 */
+  dest_method: string | null;
   order_item_id: string | null;
   /** [생성] 으로 만든 부자재 행이면 ft_shipment_manual_items.id */
   manual_item_id: string | null;

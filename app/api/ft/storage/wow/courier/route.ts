@@ -1,12 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import ExcelJS from 'exceljs';
-import { fail, serverError, fetchIn, formatPhone } from '../../storageShared';
+import { NextRequest } from 'next/server';
+import { fail, serverError, fetchIn } from '../../storageShared';
+import { courierExcelResponse, type CourierExcelRow } from '../../courierExcel';
 
 export const dynamic = 'force-dynamic';
 
 // ============================================================
 // POST /api/ft/storage/wow/courier — [택배엑셀] (와우출고 [순서지정] · [출고준비] 탭)
 //   body { box_ids: string[] } → 택배 접수 엑셀 (.xlsx). 박스 하나 = 한 행, 받은 순서(화면 순서)대로
+//   엑셀 양식(열 · 글꼴 · 테두리)은 ../../courierExcel.ts — 쉽먼트 V2 [운송장 출력] 과 같이 쓴다
 //
 //   받는사람 = 쿠팡 물류센터 · 전화번호1 · 주소 = 그 센터의 연락처 · 주소 · 수량(A타입) = 1
 //   상품명1 = "●순서 [크기] 센터 - 발주번호 - N번 (총 M박스) - 수량개"
@@ -46,19 +47,16 @@ interface ItemRow {
   picked_at: string | null;
 }
 
-/** 엑셀 열 — [머리글, 너비, 박스 → 값] */
 type CourierRow = { box: BoxRow; qty: number };
-const COLUMNS: readonly [string, number, (r: CourierRow) => string | number][] = [
-  ['받는사람', 14, ({ box }) => box.center ?? ''],
-  ['전화번호1', 16, ({ box }) => formatPhone(box.center_phone ?? '')],
-  ['우편번호', 10, () => ''],
-  ['주소', 52, ({ box }) => box.center_address ?? ''],
-  ['수량(A타입)', 12, () => 1],
-  ['상품명1', 47, ({ box, qty }) =>
-    `${seqMark(box.ship_seq)}[${box.packed_box_size ?? box.box_size ?? ''}] ${box.center ?? ''} - ${box.order_number} - ${box.box_no}번 (총 ${box.order_box_total}박스) - ${qty}개`],
-];
 
-const THIN = { style: 'thin', color: { argb: 'FF000000' } } as const;
+/** 박스 → 엑셀 한 행 */
+const toExcelRow = ({ box, qty }: CourierRow): CourierExcelRow => ({
+  receiver: box.center ?? '',
+  phone: box.center_phone ?? '',
+  address: box.center_address ?? '',
+  itemName:
+    `${seqMark(box.ship_seq)}[${box.packed_box_size ?? box.box_size ?? ''}] ${box.center ?? ''} - ${box.order_number} - ${box.box_no}번 (총 ${box.order_box_total}박스) - ${qty}개`,
+});
 
 export async function POST(request: NextRequest) {
   try {
@@ -92,29 +90,7 @@ export async function POST(request: NextRequest) {
       return fail(`받는 곳(센터 주소 · 총 박스 수) 정보가 아직 없는 박스가 있습니다: ${missing.join(', ')}. 로켓에서 정보를 다시 보내야 합니다.`, 409);
     }
 
-    // ── 엑셀: 머리글(가운데) + 박스 행(테두리 · 왼쪽 · 텍스트) ──
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Sheet1');
-    sheet.columns = COLUMNS.map(([, width]) => ({ width }));
-    sheet.addRow(COLUMNS.map(([header]) => header)).eachCell((cell) => {
-      cell.alignment = { horizontal: 'center' };
-    });
-    for (const row of rows) {
-      sheet.addRow(COLUMNS.map(([, , valueOf]) => valueOf(row))).eachCell({ includeEmpty: true }, (cell) => {
-        cell.font = { name: '맑은 고딕', size: 11 };
-        cell.alignment = { horizontal: 'left' };
-        cell.border = { top: THIN, bottom: THIN, left: THIN, right: THIN };
-        if (typeof cell.value === 'string') cell.numFmt = '@';
-      });
-    }
-
-    return new NextResponse(Buffer.from(await workbook.xlsx.writeBuffer()), {
-      headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': 'attachment; filename="wow-courier.xlsx"',
-        'Cache-Control': 'no-store',
-      },
-    });
+    return await courierExcelResponse(rows.map(toExcelRow), 'wow-courier.xlsx');
   } catch (error) {
     return serverError('와우출고 택배엑셀', error);
   }

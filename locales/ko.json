@@ -668,7 +668,8 @@
       "save": "저장",
       "create": "생성",
       "attachDoc": "부착문서",
-      "boxLabel": "마킹라벨"
+      "boxLabel": "마킹라벨",
+      "courier": "운송장 출력"
     },
     "attachDoc": {
       "hint": "{{type}} 박스의 부착문서 {{count}}장을 한 PDF 로 받기 (장마다 마킹번호 표시)",
@@ -686,6 +687,12 @@
       "arrival": "입고",
       "scan": "스캔",
       "total": "전체"
+    "courier": {
+      "hint": "롯데택배로 등록된 박스 {{count}}개의 택배 접수 엑셀 받기 (체크한 행이 없으면 화면에 보이는 박스)",
+      "none": "롯데택배로 등록된 박스가 없습니다.",
+      "error": "운송장 엑셀을 받지 못했습니다.",
+      "file": "롯데택배"
+    },
     },
     "summary": {
       "all": "전체",

@@ -663,7 +663,8 @@
       "save": "保存",
       "create": "新建",
       "attachDoc": "贴箱文件",
-      "boxLabel": "唛头标签"
+      "boxLabel": "唛头标签",
+      "courier": "导出运单"
     },
     "attachDoc": {
       "hint": "将 {{type}} 箱的贴箱文件 {{count}} 页合并为一个 PDF 下载 (每页标注唛头号)",
@@ -681,6 +682,12 @@
       "arrival": "入库",
       "scan": "扫描",
       "total": "全部"
+    "courier": {
+      "hint": "下载登记为乐天快递的 {{count}} 个箱子的快递揽收 Excel（未勾选时为当前显示的箱子）",
+      "none": "没有登记为乐天快递的箱子。",
+      "error": "无法下载运单 Excel。",
+      "file": "롯데택배"
+    },
     },
     "summary": {
       "all": "全部",

@@ -8,6 +8,7 @@ import LeftsideMenu from '../../component/LeftsideMenu';
 import { useFtUsers } from '../import-product-v2/hooks/useFtData';
 import AttachDocButtons from './components/AttachDocButtons';
 import BoxLabelPrintModal from './components/BoxLabelPrintModal';
+import CourierExcelButton from './components/CourierExcelButton';
 import ManualItemModal from './components/ManualItemModal';
 import MergeModal from './components/MergeModal';
 import MoveModal from './components/MoveModal';
@@ -39,8 +40,9 @@ import './ShipmentV2.css';
 //
 //   [헤더]   제목 · 총 건수 · 처리 담당자 · 사용자
 //   [타입 바] 전체 / A / B / C / P / X / 이동요청      components/TypeBoardCards
-//   [액션]   작업시작(작업취소) | 품목 분류 · 엑셀 | 이동 · 합배송 · 생성 | 부착문서 A · B · C | 마킹라벨 …… 저장 · 출고
+//   [액션]   작업시작(작업취소) | 품목 분류 · 엑셀 | 이동 · 합배송 · 생성 | 부착문서 A · B · C | 마킹라벨 · 운송장 출력 …… 저장 · 출고
 //            부착문서 = 고객이 [출고지 등록] 으로 올린 PDF 를 박스 타입별로 모아 받기  components/AttachDocButtons
+//            운송장 출력 = 고객이 '롯데택배' 로 등록한 박스의 택배 접수 엑셀 받기      components/CourierExcelButton
 //   [작업]   작업시작 전 안내 / 작업 중 표시 한 줄
 //   [필터]   품목 / 사이즈 불일치                        components/SummaryFilterBar
 //   [표]     박스별 묶음, 페이지와 함께 스크롤           components/ShipmentTable
@@ -404,7 +406,7 @@ const ShipmentV2: React.FC = () => {
     closeAndRefetch();
   };
 
-  // ── 마킹라벨 · 부착문서 출력 대상: 체크 있으면 체크 행, 없으면 보이는 행 ──
+  // ── 마킹라벨 · 부착문서 · 운송장 출력 대상: 체크 있으면 체크 행, 없으면 보이는 행 ──
   const labelTargetRows = useMemo(
     () => (checkedIds.size > 0 ? selectedRows : visibleIndices.map((i) => rows[i])),
     [checkedIds, selectedRows, visibleIndices, rows]
@@ -513,6 +515,7 @@ const ShipmentV2: React.FC = () => {
                     </svg>
                     {t('shipmentV2.buttons.boxLabel')}
                   </button>
+                  <CourierExcelButton targetRows={labelTargetRows} userCode={selectedUserCode} disabled={!working} />
                 </div>
               </div>
               <div className="sv2-toolbar-group">
