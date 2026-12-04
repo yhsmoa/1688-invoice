@@ -4,7 +4,6 @@ import { badgesForOrders, lookupOrderXlsx } from '../../../../lib/orderXlsxLooku
 import {
   SELLER_INQUIRY_DEFAULT_KIND,
   SELLER_INQUIRY_KINDS,
-  SELLER_INQUIRY_LIST_PHOTOS,
   SELLER_INQUIRY_PAGE_SIZE,
   SELLER_INQUIRY_STATUSES,
   SELLER_INQUIRY_TABLES as T,
@@ -27,7 +26,7 @@ export const dynamic = 'force-dynamic';
 // /api/ft/seller-inquiries — 1688 판매자 문의 (미입고 접수 · 확인요청)
 //
 //   GET  : 창고 목록 (구분·상태·사용자·검색어 필터, 서버 페이지네이션) + 부족 행 집계
-//          + 1688 계정 배지 + 사진 썸네일 + 탭 건수
+//          + 1688 계정 배지 + 사진(접수의 사진 전부) + 탭 건수
 //   POST : 상품입고 [미입고] · [1688 판매자 확인] 모달 접수 (kind)
 //          미입고   — 같은 사용자·같은 배송번호에 처리완료가 아닌 미입고 접수가 있으면
 //                     새로 만들지 않고 그 접수의 부족 행을 이번 스냅샷으로 바꾼다 (중복 접수 방지)
@@ -158,7 +157,8 @@ export async function GET(request: NextRequest) {
       orderIds: new Set<string>(),
     });
     const agg = new Map<string, ItemAgg>();
-    const photoAgg = new Map<string, { count: number; urls: string[] }>();
+    // 접수별 사진 URL 전부 (올린 순) — 목록에서 모두 보여 준다 (접수 1건의 사진은 몇 장 수준)
+    const photoUrls = new Map<string, string[]>();
     if (ids.length > 0) {
       const [items, photos] = await Promise.all([
         fetchAllRows<Pick<SellerInquiryItemRow, 'inquiry_id' | 'item_no' | 'img_url' | 'order_id_1688' | 'expected_qty' | 'arrived_qty' | 'short_qty'>>((a, b) =>
@@ -195,10 +195,9 @@ export async function GET(request: NextRequest) {
         agg.set(it.inquiry_id, cur);
       }
       for (const p of photos) {
-        const cur = photoAgg.get(p.inquiry_id) ?? { count: 0, urls: [] };
-        cur.count += 1;
-        if (cur.urls.length < SELLER_INQUIRY_LIST_PHOTOS) cur.urls.push(p.public_url);
-        photoAgg.set(p.inquiry_id, cur);
+        const cur = photoUrls.get(p.inquiry_id);
+        if (cur) cur.push(p.public_url);
+        else photoUrls.set(p.inquiry_id, [p.public_url]);
       }
     }
 
@@ -209,12 +208,10 @@ export async function GET(request: NextRequest) {
     const list: SellerInquiryListRow[] = rows.map((r) => {
       const { orderIds, ...itemAgg } = agg.get(r.id) ?? emptyAgg();
       const orderIdList = Array.from(orderIds);
-      const photo = photoAgg.get(r.id);
       return {
         ...r,
         ...itemAgg,
-        photo_count: photo?.count ?? 0,
-        photo_urls: photo?.urls ?? [],
+        photo_urls: photoUrls.get(r.id) ?? [],
         order_ids_1688: orderIdList,
         account_badges: badgesForOrders(orderIdList, xlsxInfo),
       };

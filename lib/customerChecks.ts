@@ -53,6 +53,16 @@ export function reopenTarget(decision: CheckDecision | null): CheckStatus {
   return '확인요청';
 }
 
+// ── 만든 뒤 사진 추가 (POST /api/ft/customer-checks/[id]/images) ──
+//   고객이 아직 답해야 하는 단계에서만 — 처음 보낸 사진으로 부족할 때 (재문의 "안감도 보여주세요")
+//   답변완료(출고/취소 확정)·처리완료에서는 받지 않는다 (API 가 409 로 거절)
+//   한 번에 올리는 장수 = lib/customerConfirm.ts CUSTOMER_CONFIRM_MAX_ATTACHMENTS
+export const CHECK_IMAGE_ADD_FROM: readonly CheckStatus[] = ['확인요청', '재문의'];
+
+/** 사진 추가 multipart 필드명 (같은 이름으로 여러 개, 순서 = 첨부 순서) · 보낸 장수 대조용 필드 */
+export const CHECK_IMAGE_FIELD = 'files';
+export const CHECK_IMAGE_COUNT_FIELD = 'file_count';
+
 // ── 목록 페이지 크기 (서버 페이지네이션 — Supabase 1000행 제한 대응) ──
 export const CHECK_PAGE_SIZE = 50;
 

@@ -7,7 +7,7 @@ import { WOW_SHIPPED_VISIBLE_DAYS, wowStageOf } from '../../../../storage/utils/
 export const dynamic = 'force-dynamic';
 
 // ============================================================
-// /api/ft/storage/wow — 와우출고 (supabase/storage/005 ~ 012)
+// /api/ft/storage/wow — 와우출고 (supabase/storage/005 ~ 012 · 021)
 //
 //   GET [?user_id=] : 출고 전 줄 전부 + 출고한 지 WOW_SHIPPED_VISIBLE_DAYS 일 안 된 박스의 줄
 //     · 발주취소된 박스는 줄이 없어 목록에 나오지 않는다 (박스 행은 로켓이 그 박스를 뺄 때까지만 남는다)
@@ -31,6 +31,9 @@ export const dynamic = 'force-dynamic';
 //       pack       : [합포장]         마대에 담는다            rpc ft_wow_pack_set + bag: 'new' | 마대 id
 //                    마대에 담지 않는 박스는 보내지 않는다 — [출고준비완료] 가 박스 그대로 넘긴다 (014_wow_pack_auto.sql)
 //       pack_clear : [합포장 취소]     정한 것을 푼다          rpc ft_wow_pack_clear (합포장 단계에 남는다)
+//       bag_remove : [마대에서 빼기]   마대에 담긴 박스를 뺀다   rpc ft_wow_bag_remove (021_wow_bag_remove.sql)
+//                    합포장 · 출고준비 어느 쪽이든 — 출고준비된 박스면 출고준비도 함께 풀린다. 뺀 박스는 합포장 단계에 남는다
+//                    마대의 나머지 박스 · 마킹번호는 그대로. 마대에 담기지 않은 박스가 섞이면 전부 거절 (WOW_NOT_IN_BAG)
 //       ready      : [출고준비완료]    합포장 → 출고준비       rpc ft_wow_ready_pack (마킹번호를 붙인다)
 //       unready    : [출고준비 취소]   출고준비 → 합포장       rpc ft_wow_ready_set(false) (출고 전에만. 마킹번호는 그대로)
 //       ready_direct : [바로 출고준비] 서류준비 → 출고준비     rpc ft_wow_ready_set(true)
@@ -270,7 +273,7 @@ export async function GET(request: NextRequest) {
 // POST — 단계 옮기기
 // ============================================================
 
-const BULK_ACTIONS = ['label_printed', 'seq', 'seq_clear', 'attach', 'attach_clear', 'pack', 'pack_clear', 'ready', 'ready_direct', 'unready', 'drop'] as const;
+const BULK_ACTIONS = ['label_printed', 'seq', 'seq_clear', 'attach', 'attach_clear', 'pack', 'pack_clear', 'bag_remove', 'ready', 'ready_direct', 'unready', 'drop'] as const;
 type BulkAction = (typeof BULK_ACTIONS)[number];
 const isBulk = (action: unknown): action is BulkAction => BULK_ACTIONS.includes(action as BulkAction);
 
@@ -317,6 +320,7 @@ export async function POST(request: NextRequest) {
         });
       }
       else if (action === 'pack_clear') rpc = supabase.rpc('ft_wow_pack_clear', args);
+      else if (action === 'bag_remove') rpc = supabase.rpc('ft_wow_bag_remove', args);
       else if (action === 'ready') rpc = supabase.rpc('ft_wow_ready_pack', args);
       else if (action === 'ready_direct') rpc = supabase.rpc('ft_wow_ready_set', { ...args, p_ready: true });
       else if (action === 'drop') rpc = supabase.rpc('ft_wow_cancel', args);

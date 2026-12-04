@@ -4,12 +4,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import {
   CHECK_ACTION_FROM,
+  CHECK_IMAGE_ADD_FROM,
+  CHECK_IMAGE_COUNT_FIELD,
+  CHECK_IMAGE_FIELD,
   reopenTarget,
   type CheckAction,
   type CheckStatus,
   type CustomerCheckDetail,
 } from '../../../lib/customerChecks';
+import { CUSTOMER_CONFIRM_MAX_ATTACHMENTS } from '../../../lib/customerConfirm';
 import type { Worker } from '../../import-product-v2/hooks/useWorkers';
+import { useCheckAttachments } from '../hooks/useCheckAttachments';
+import CheckAttachTray from './CheckAttachTray';
 import { DecisionBadge, SizeBadge, StatusBadge, STATUS_DOT, TeamBadge } from './CheckBadges';
 import CheckImageViewer from './CheckImageViewer';
 import { chinaOptions, fmtDateTime, proxiedImage } from '../utils/format';
@@ -24,9 +30,14 @@ import { chinaOptions, fmtDateTime, proxiedImage } from '../utils/format';
 //
 //   하단 작성칸 하나로:
 //     · [댓글] / 재문의 중엔 [답변 보내기]  POST …/comments (상태 변화 없음)
+//     · [사진 첨부]  확인요청·재문의에서만 (CHECK_IMAGE_ADD_FROM) — 고객이 "안쪽도 보여주세요" 처럼 다시 물었을 때
+//                   고른 사진은 작성칸 위에 대기(CheckAttachTray)하다가 [댓글]/[답변 보내기] 때 함께 나간다:
+//                   POST …/images (사진) → POST …/comments (글). 사진만 보내도 된다.
+//                   사진이 먼저 올라가므로 고객이 답글을 볼 때는 사진이 이미 보인다
 //     · [처리완료]  PATCH action=close  — 확인요청·재문의·답변완료에서. 작성칸 내용이 있으면 함께 댓글로
 //                   고객이 아직 답하지 않은 확인요청을 닫을 때는 '회수' 확인을 한 번 더 묻는다
 //     · [다시 열기] PATCH action=reopen — 처리완료에서. 고객 선택에 따라 원래 단계로
+//   대기 중인 사진이 있으면 [처리완료]·[다시 열기] 는 막는다 (사진이 말없이 버려지지 않게)
 //   서버가 409 를 주면(다른 사람이 먼저 바꿈) 안내 후 다시 불러온다.
 // ============================================================
 
@@ -66,6 +77,9 @@ const CheckDetailPanel: React.FC<Props> = ({
   const [viewer, setViewer] = useState<number | null>(null);
   const seqRef = useRef(0);
   const threadRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const attach = useCheckAttachments(CUSTOMER_CONFIRM_MAX_ATTACHMENTS);
+  const { clear: clearAttachments, add: addAttachments } = attach;
 
   // ── 상세 조회 ──
   const load = useCallback(async (silent = false) => {
@@ -88,8 +102,9 @@ const CheckDetailPanel: React.FC<Props> = ({
     setComposer('');
     setNotice(null);
     setViewer(null);
+    clearAttachments();
     load();
-  }, [load]);
+  }, [load, clearAttachments]);
 
   // 댓글이 늘면 스레드 끝으로
   const commentCount = state.phase === 'ready' ? state.data.comments.length : 0;
@@ -122,6 +137,11 @@ const CheckDetailPanel: React.FC<Props> = ({
   // ── 전이 ──
   const runAction = useCallback(async (action: CheckAction) => {
     if (busy || state.phase !== 'ready') return;
+    // 대기 중인 사진은 전이와 함께 나가지 않는다 — 버려지지 않게 먼저 보내거나 빼게 한다
+    if (attach.attachments.length > 0) {
+      setNotice({ kind: 'error', text: t('customerChecks.detail.attachPending') });
+      return;
+    }
     const cur = state.data.check;
     const body = composer.trim();
     if (action === 'close') {
@@ -153,35 +173,80 @@ const CheckDetailPanel: React.FC<Props> = ({
     } finally {
       setBusy(null);
     }
-  }, [busy, state, composer, checkId, authorName, t, load, onChanged]);
+  }, [busy, state, composer, checkId, authorName, t, load, onChanged, attach.attachments.length]);
 
+  // ============================================================
+  // 사진 첨부 — 고르기 (줄이기는 useCheckAttachments)
+  // ============================================================
+  const onPickFiles = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = '';   // 같은 파일을 다시 고를 수 있게
+    if (picked.length === 0) return;
+    setNotice(null);
+    const { nonImage, overflow, failed } = await addAttachments(picked);
+    const lines = [
+      nonImage > 0 && t('customerChecks.detail.attachNonImage', { count: nonImage }),
+      overflow > 0 && t('customerChecks.detail.attachOverflow', { max: CUSTOMER_CONFIRM_MAX_ATTACHMENTS, count: overflow }),
+      failed.length > 0 && t('customerChecks.detail.attachFailed', { names: failed.join(', ') }),
+    ].filter(Boolean);
+    if (lines.length > 0) setNotice({ kind: 'error', text: lines.join(' ') });
+  }, [addAttachments, t]);
+
+  // ============================================================
+  // [댓글] / [답변 보내기] — 사진(있으면) → 글(있으면)
+  // ============================================================
   const submitComment = useCallback(async () => {
     if (busy) return;
     const body = composer.trim();
-    if (!body) {
-      setNotice({ kind: 'error', text: t('customerChecks.detail.commentEmpty') });
+    const files = attach.files;
+    if (attach.compressing) {
+      setNotice({ kind: 'error', text: t('customerChecks.detail.attachBusy') });
+      return;
+    }
+    if (!body && files.length === 0) {
+      const attachable = state.phase === 'ready' && CHECK_IMAGE_ADD_FROM.includes(state.data.check.status);
+      setNotice({ kind: 'error', text: t(attachable ? 'customerChecks.detail.sendEmpty' : 'customerChecks.detail.commentEmpty') });
       return;
     }
     setBusy('comment');
     setNotice(null);
+    let sentImages = 0;
     try {
-      const res = await fetch(`/api/ft/customer-checks/${checkId}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body, author_name: authorName || null }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || t('customerChecks.detail.actionError'));
-      setComposer('');
+      // ── 1. 사진 (있으면) — 글보다 먼저 ──
+      if (files.length > 0) {
+        const fd = new FormData();
+        files.forEach((file) => fd.append(CHECK_IMAGE_FIELD, file, file.name));
+        fd.append(CHECK_IMAGE_COUNT_FIELD, String(files.length));
+        const res = await fetch(`/api/ft/customer-checks/${checkId}/images`, { method: 'POST', body: fd });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || t('customerChecks.detail.attachError'));
+        sentImages = files.length;
+        clearAttachments();
+      }
+      // ── 2. 글 (있으면) ──
+      if (body) {
+        const res = await fetch(`/api/ft/customer-checks/${checkId}/comments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body, author_name: authorName || null }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error || t('customerChecks.detail.actionError'));
+        setComposer('');
+      }
+      if (sentImages > 0) setNotice({ kind: 'ok', text: t('customerChecks.detail.attachSent', { count: sentImages }) });
       await load(true);
       onChanged();
     } catch (e) {
-      console.error('customer-check 댓글 오류:', e);
+      console.error('customer-check 댓글·사진 오류:', e);
       setNotice({ kind: 'error', text: e instanceof Error ? e.message : t('customerChecks.detail.actionError') });
+      // 사진만 올라가고 글이 실패했거나, 단계가 바뀌어 거절된 경우 — 최신 상태로 갱신
+      await load(true);
+      if (sentImages > 0) onChanged();
     } finally {
       setBusy(null);
     }
-  }, [busy, composer, checkId, authorName, t, load, onChanged]);
+  }, [busy, state, composer, attach.files, attach.compressing, clearAttachments, checkId, authorName, t, load, onChanged]);
 
   // Ctrl/Cmd + Enter → 댓글
   const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -199,6 +264,8 @@ const CheckDetailPanel: React.FC<Props> = ({
   const steps = check ? stepsFor(check.status) : [];
   const stepIndex = check ? steps.indexOf(check.status) : -1;
   const isReinquiry = check?.status === '재문의';
+  const canAttach = check ? CHECK_IMAGE_ADD_FROM.includes(check.status) : false;
+  const attachFull = attach.attachments.length >= CUSTOMER_CONFIRM_MAX_ATTACHMENTS;
 
   return (
     <div className="cc-overlay" onClick={() => { if (!busy) onClose(); }}>
@@ -349,6 +416,13 @@ const CheckDetailPanel: React.FC<Props> = ({
         {check && (
           <footer className="cc-panel-footer">
             {notice && <div className={`cc-notice is-${notice.kind}`} role="status">{notice.text}</div>}
+            {/* 보내기 전 첨부 사진 — 단계가 바뀌어 더는 못 보내게 돼도 뺄 수 있게 항상 그린다 */}
+            <CheckAttachTray
+              attachments={attach.attachments}
+              max={CUSTOMER_CONFIRM_MAX_ATTACHMENTS}
+              disabled={!!busy}
+              onRemove={attach.remove}
+            />
             <textarea
               className="cc-composer"
               rows={2}
@@ -374,12 +448,40 @@ const CheckDetailPanel: React.FC<Props> = ({
                   return <option key={w.id} value={v}>{v}</option>;
                 })}
               </select>
+              {canAttach && (
+                <>
+                  <button
+                    type="button"
+                    className="cc-btn cc-btn-ghost cc-attach-btn"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={!!busy || attachFull}
+                    title={t('customerChecks.detail.attachHint', { max: CUSTOMER_CONFIRM_MAX_ATTACHMENTS })}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="14" rx="2" />
+                      <circle cx="8.5" cy="10" r="1.5" />
+                      <path d="M21 16l-5-5-8 8" />
+                    </svg>
+                    {t('customerChecks.detail.attach')}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    className="cc-attach-input"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={onPickFiles}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
               <div className="cc-footer-actions">
                 <button
                   type="button"
                   className={`cc-btn ${isReinquiry ? 'cc-btn-dark' : 'cc-btn-ghost'}`}
                   onClick={submitComment}
-                  disabled={!!busy}
+                  disabled={!!busy || attach.compressing}
                 >
                   {busy === 'comment'
                     ? t('customerChecks.saving')

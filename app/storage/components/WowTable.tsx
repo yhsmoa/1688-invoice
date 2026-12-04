@@ -26,6 +26,8 @@ import ProductCell from './ProductCell';
 //                           (작업완료 이후) 담음 · 마킹번호
 //   줄의 버튼은 되돌리기만 있다 — 앞으로 가는 일은 모바일(작업) · 표 위 버튼(순서지정 · 합포장 · 출고준비)이 한다
 //     작업중 [작업 취소] · 작업완료/서류준비 [작업완료 취소] · 합포장(아직 정하지 않은 박스) [부착완료 취소] · 출고준비 [출고준비 취소]
+//     마대에 담긴 박스(합포장 · 출고준비) [마대에서 빼기] — 그 박스만 마대에서 뺀다. 마대의 나머지 박스는 그대로
+//       (출고준비 탭에서는 [출고준비 취소] 옆에 같이 보인다 — 빼면 출고준비도 함께 풀려 합포장 탭으로 돌아간다)
 //     출고는 버튼이 없다 — 쉽먼트 V2 에서 출고하면 자동으로 넘어온다
 // ============================================================
 
@@ -52,6 +54,8 @@ interface WowTableProps {
   onUncomplete: (box: WowBox) => void;
   onUnattach: (box: WowBox) => void;
   onUnready: (box: WowBox) => void;
+  /** 마대에 담긴 박스 하나를 마대에서 뺀다 (합포장 · 출고준비 탭) */
+  onBagRemove: (box: WowBox) => void;
 }
 
 /** 입고예정일 'YYYY-MM-DD' → '11/23' */
@@ -112,7 +116,7 @@ const ICON = {
 
 const WowTable: React.FC<WowTableProps> = ({
   boxes, stage, showUser, userCodeOf, busyBoxId, checkedIds, expandedIds, onToggleCheck, onToggleExpand,
-  onCancelStart, onUncomplete, onUnattach, onUnready,
+  onCancelStart, onUncomplete, onUnattach, onUnready, onBagRemove,
 }) => {
   const { t } = useTranslation();
   const isPicked = WOW_PICKED_STAGES.includes(stage);
@@ -196,6 +200,13 @@ const WowTable: React.FC<WowTableProps> = ({
   // ── 버튼 (되돌리기만) ──
   const renderActions = (box: WowBox) => {
     const busy = busyBoxId === box.id;
+    // 마대에 담긴 박스: 그 박스만 마대에서 뺀다 (합포장 · 출고준비)
+    const bagRemove = box.lines[0].bag_id && (stage === 'pack' || stage === 'ready') ? (
+      <button type="button" className="wow-btn" onClick={() => onBagRemove(box)} disabled={busy}
+        title={t('storage.wow.bagRemoveHint')}>
+        {t('storage.wow.bagRemove')}
+      </button>
+    ) : null;
     if (stage === 'working') {
       return (
         <button type="button" className="wow-btn" onClick={() => onCancelStart(box)} disabled={busy}>
@@ -220,12 +231,15 @@ const WowTable: React.FC<WowTableProps> = ({
     }
     if (stage === 'ready') {
       return (
-        <button type="button" className="wow-btn" onClick={() => onUnready(box)} disabled={busy}>
-          {t('storage.wow.unready')}
-        </button>
+        <>
+          {bagRemove}
+          <button type="button" className="wow-btn" onClick={() => onUnready(box)} disabled={busy}>
+            {t('storage.wow.unready')}
+          </button>
+        </>
       );
     }
-    return null;
+    return bagRemove;
   };
 
   // ── 맨 앞 칸: 마킹번호 배지 (마대는 Ⓜ 를 앞에 붙이고, 박스 여럿을 묶어 한 번만) ──
@@ -313,7 +327,7 @@ const WowTable: React.FC<WowTableProps> = ({
           <span className="wow-box-actions">
             {renderActions(box)}
             {(stage === 'working' || stage === 'done' || stage === 'docs' || stage === 'ready'
-              || (stage === 'pack' && !head.packed_at)) && (
+              || (stage === 'pack' && (!head.packed_at || !!head.bag_id))) && (
               <span className="wow-doc-sep" aria-hidden="true" />
             )}
             {renderDoc(box, 'label')}

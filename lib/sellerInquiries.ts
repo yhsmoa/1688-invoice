@@ -60,8 +60,6 @@ export const SELLER_INQUIRY_TRANSITIONS: Record<SellerInquiryStatus, readonly Se
 export const SELLER_INQUIRY_PAGE_SIZE = 50;
 /** 한 번에 올릴 수 있는 사진 수 */
 export const SELLER_INQUIRY_MAX_PHOTOS = 10;
-/** 목록 [사진] 칸에 보이는 썸네일 수 (나머지는 +n) */
-export const SELLER_INQUIRY_LIST_PHOTOS = 3;
 
 export interface SellerInquiryRow {
   id: string;
@@ -116,12 +114,11 @@ export interface SellerInquiryListRow extends SellerInquiryRow {
   expected_total: number;
   arrived_total: number;
   short_total: number;
-  photo_count: number;
   /** 부족 행들의 1688 주문ID (중복·빈 값 제외) */
   order_ids_1688: string[];
   /** 그 주문들의 1688 구매 계정 배지 (N / Y …, 중복 제외) */
   account_badges: string[];
-  /** 먼저 올린 사진 공개 URL (최대 SELLER_INQUIRY_LIST_PHOTOS 장) */
+  /** 사진 공개 URL 전부 (올린 순) — 목록 [사진] 칸이 모두 보여 준다 */
   photo_urls: string[];
 }
 

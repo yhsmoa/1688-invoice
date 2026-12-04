@@ -31,6 +31,7 @@ import './Wow.css';
 //     순서지정  [순서지정] 박스 라벨을 실을 순서대로 스캔  그 순서로 [부착문서] [동봉문서] [택배엑셀]   [초기화] → 서류준비
 //               번호는 합포장 · 출고준비에 있는 박스 다음부터 이어진다 (1 ~ 4 가 있으면 5 부터)   [부착완료] → 합포장
 //     합포장    [합포장] 마대에 같이 담을 박스 고르기      [합포장 취소] 마대에서 뺀다     [부착완료 취소] → 순서지정
+//               마대에 담긴 박스 줄의 [마대에서 빼기] = 그 박스 하나만 뺀다 (출고준비 탭에서도 — 021_wow_bag_remove.sql)
 //               마대에 담지 않은 박스는 따로 정하지 않는다 — [출고준비완료] 때 박스 그대로 나간다 (014_wow_pack_auto.sql)
 //               정한 박스만 [출고준비완료] → 출고준비
 //     출고준비  마킹번호가 붙는다 → [마킹라벨] · [택배엑셀]  [출고준비 취소] → 합포장. 쉽먼트 V2 출고 대기 목록에 보인다
@@ -223,31 +224,42 @@ const Wow: React.FC = () => {
   }, [runAction]);
 
   // ── 줄의 되돌리기 버튼 — 박스 하나 ──
-  const runBox = useCallback(async (box: WowBox, body: Record<string, unknown>, next: WowStage) => {
+  const runBox = useCallback(async (box: WowBox, body: Record<string, unknown>, done: ActionDone) => {
     setBusyBox(box.id);
-    await runAction(body, movedMessage([box], next));
+    await runAction(body, done);
     setBusyBox('');
-  }, [runAction, movedMessage]);
+  }, [runAction]);
 
   const handleCancelStart = useCallback((box: WowBox) => {
     if (!window.confirm(t('storage.wow.cancelStartConfirm', { box: boxLabel(box) }))) return;
-    runBox(box, { action: 'cancel', user_id: box.lines[0].user_id, wow_box_id: box.id }, 'new');
-  }, [runBox, t]);
+    runBox(box, { action: 'cancel', user_id: box.lines[0].user_id, wow_box_id: box.id }, movedMessage([box], 'new'));
+  }, [runBox, movedMessage, t]);
 
   const handleUncomplete = useCallback((box: WowBox) => {
     if (!window.confirm(t('storage.wow.uncompleteConfirm', { box: boxLabel(box) }))) return;
-    runBox(box, { action: 'unpack', user_id: box.lines[0].user_id, wow_box_id: box.id }, 'working');
-  }, [runBox, t]);
+    runBox(box, { action: 'unpack', user_id: box.lines[0].user_id, wow_box_id: box.id }, movedMessage([box], 'working'));
+  }, [runBox, movedMessage, t]);
 
   const handleUnattach = useCallback((box: WowBox) => {
     if (!window.confirm(t('storage.wow.unattachConfirm', { box: boxLabel(box) }))) return;
-    runBox(box, { action: 'attach_clear', wow_box_ids: [box.id] }, 'seq');
-  }, [runBox, t]);
+    runBox(box, { action: 'attach_clear', wow_box_ids: [box.id] }, movedMessage([box], 'seq'));
+  }, [runBox, movedMessage, t]);
 
   const handleUnready = useCallback((box: WowBox) => {
     if (!window.confirm(t('storage.wow.unreadyConfirm', { box: boxLabel(box) }))) return;
     // 옛 방식으로 담은 박스(합포장을 거치지 않음)는 서류준비로 돌아간다
-    runBox(box, { action: 'unready', wow_box_ids: [box.id] }, box.lines[0].packed_at ? 'pack' : 'docs');
+    runBox(box, { action: 'unready', wow_box_ids: [box.id] }, movedMessage([box], box.lines[0].packed_at ? 'pack' : 'docs'));
+  }, [runBox, movedMessage, t]);
+
+  // [마대에서 빼기] — 마대에 담긴 박스 하나만 뺀다 (합포장 · 출고준비 탭). 마대의 나머지 박스 · 마킹번호는 그대로
+  //   출고준비된 박스면 출고준비도 함께 풀린다 → 확인 창에서 미리 알린다. 뺀 박스는 합포장 탭의 "아직 정하지 않은 박스" 가 된다
+  const handleBagRemove = useCallback((box: WowBox) => {
+    const head = box.lines[0];
+    const names = { box: boxLabel(box), no: head.bag_no ?? '' };
+    const question = t('storage.wow.bagRemoveConfirm', names)
+      + (head.ready_at ? t('storage.wow.bagRemoveConfirmReady') : '');
+    if (!window.confirm(question)) return;
+    runBox(box, { action: 'bag_remove', wow_box_ids: [box.id] }, { kind: 'ok', text: t('storage.wow.bagRemoveDone', names) });
   }, [runBox, t]);
 
   // ============================================================
@@ -450,6 +462,7 @@ const Wow: React.FC = () => {
           onUncomplete={handleUncomplete}
           onUnattach={handleUnattach}
           onUnready={handleUnready}
+          onBagRemove={handleBagRemove}
         />
       )}
       {stageBoxes.length === 0 && !showUnboxed && (

@@ -23,6 +23,7 @@ import MemoCell from './MemoCell';
 //   행 클릭 = 상세 펼침/접기. 아래는 행 클릭으로 번지지 않는다 (stopPropagation):
 //     [배송번호] 📋 = 배송번호 복사 · [메모] 칸 전체 · [처리상태] 칸 = 상태 변경 모달
 //     [사진] 썸네일 = 이미지 복사 (안 되면 URL 복사) · ↗ = 원본 새 탭
+//   [사진] 은 접수의 사진을 전부 보여 준다 — 칸 폭을 넘으면 다음 줄로 넘어간다 (숨기는 사진 없음)
 //   [이미지] · [사진] 은 마우스를 올리면 확대 (component/HoverZoomImage)
 //     사진 열은 화면 오른쪽 끝이라 미리보기를 마우스 왼쪽에 (placement="left")
 //   [처리상태] 칸의 접수·문의중·처리완료 시각은 버튼 title(툴팁)에만
@@ -44,7 +45,6 @@ const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 const InquiryRow: React.FC<InquiryRowProps> = ({ row: r, isOpen, locale, onToggle, onStatusClick, onChanged, notify }) => {
   const { t } = useTranslation();
-  const extraPhotos = r.photo_count - r.photo_urls.length;
 
   // ── 처리상태 툴팁 (한 줄) ──
   const statusTitle = [
@@ -100,7 +100,7 @@ const InquiryRow: React.FC<InquiryRowProps> = ({ row: r, isOpen, locale, onToggl
         </td>
 
         {/* ── 1688 계정 · 배송번호 · 복사 · 팀 · 접수자 ── */}
-        <td>
+        <td className="si-col-delivery">
           <div className="si-code-line">
             {r.account_badges.map((b) => (
               <AccountBadge key={b} badge={b} title={t('sellerInquiry.accountTitle', { badge: b })} />
@@ -121,7 +121,7 @@ const InquiryRow: React.FC<InquiryRowProps> = ({ row: r, isOpen, locale, onToggl
         </td>
 
         {/* ── 글번호 ── */}
-        <td>
+        <td className="si-col-items">
           <div className="si-items-label">
             <span className="si-item-no">{r.first_item_no ?? '-'}</span>
             {r.item_count > 1 && <span className="si-more">{t('sellerInquiry.andMore', { count: r.item_count - 1 })}</span>}
@@ -137,14 +137,14 @@ const InquiryRow: React.FC<InquiryRowProps> = ({ row: r, isOpen, locale, onToggl
         <MemoCell inquiryId={r.id} memo={r.memo} onSaved={onChanged} />
 
         {/* ── 처리상태 (누르면 변경 모달 · 시각은 툴팁) ── */}
-        <td className="si-status-cell" onClick={(e) => { stop(e); onStatusClick(r); }}>
+        <td className="si-col-status si-status-cell" onClick={(e) => { stop(e); onStatusClick(r); }}>
           <button type="button" className={`si-status ${STATUS_CLASS[r.status]}`} title={statusTitle}>
             {t(`sellerInquiry.status.${r.status}`)}
             <span className="si-status-caret" aria-hidden="true">▾</span>
           </button>
         </td>
 
-        {/* ── 사진 (최대 3장 + n) — 클릭 = 복사 · ↗ = 원본 ── */}
+        {/* ── 사진 (전부) — 클릭 = 복사 · ↗ = 원본 ── */}
         <td className="si-col-photos">
           {r.photo_urls.length === 0 ? (
             <span className="si-photo-none">—</span>
@@ -173,7 +173,6 @@ const InquiryRow: React.FC<InquiryRowProps> = ({ row: r, isOpen, locale, onToggl
                   </a>
                 </span>
               ))}
-              {extraPhotos > 0 && <span className="si-photo-more">{t('sellerInquiry.photoMore', { count: extraPhotos })}</span>}
             </div>
           )}
         </td>

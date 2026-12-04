@@ -391,6 +391,18 @@
       "addComment": "评论",
       "sendReply": "发送回复",
       "commentEmpty": "请输入内容。",
+      "sendEmpty": "请输入内容或添加照片。",
+      "attach": "添加照片",
+      "attachHint": "再发送要给客户看的照片（一次最多 {{max}} 张）。点[评论] · [发送回复]时一起发送。",
+      "attachCount": "待发送照片 {{count}}/{{max}}",
+      "attachRemove": "移除照片",
+      "attachBusy": "正在压缩照片，请稍后再发送。",
+      "attachNonImage": "已排除 {{count}} 个非图片文件。",
+      "attachOverflow": "一次最多 {{max}} 张照片，有 {{count}} 张未添加。",
+      "attachFailed": "无法处理而排除的照片: {{names}}",
+      "attachPending": "还有未发送的照片。请先发送或移除照片。",
+      "attachSent": "已发送 {{count}} 张照片。",
+      "attachError": "照片发送失败。",
       "confirmClose": "要将此请求标记为处理完成吗？",
       "confirmWithdraw": "客户还没有回复。要将此请求关闭为处理完成吗？（客户页面也会变为已处理）",
       "moved": "已更改为{{status}}。"
@@ -670,6 +682,12 @@
       "hint": "将 {{type}} 箱的贴箱文件 {{count}} 页合并为一个 PDF 下载 (每页标注唛头号)",
       "error": "无法下载贴箱文件。"
     },
+    "courier": {
+      "hint": "下载登记为乐天快递的 {{count}} 个箱子的快递揽收 Excel（未勾选时为当前显示的箱子）",
+      "none": "没有登记为乐天快递的箱子。",
+      "error": "无法下载运单 Excel。",
+      "file": "롯데택배"
+    },
     "table": {
       "box": "箱号",
       "order": "订单号",
@@ -682,12 +700,6 @@
       "arrival": "入库",
       "scan": "扫描",
       "total": "全部"
-    "courier": {
-      "hint": "下载登记为乐天快递的 {{count}} 个箱子的快递揽收 Excel（未勾选时为当前显示的箱子）",
-      "none": "没有登记为乐天快递的箱子。",
-      "error": "无法下载运单 Excel。",
-      "file": "롯데택배"
-    },
     },
     "summary": {
       "all": "全部",
@@ -1698,6 +1710,11 @@
       "unattachConfirm": "取消 {{box}} 的贴完并恢复为指定顺序吗？",
       "packDone": "已把 {{count}} 箱装进麻袋。",
       "packClearDone": "已把 {{count}} 箱从麻袋里取出。",
+      "bagRemove": "从麻袋取出",
+      "bagRemoveHint": "只把这一箱从麻袋里取出，麻袋里的其他箱子保持不变。",
+      "bagRemoveConfirm": "把 {{box}} 箱从麻袋 {{no}} 里取出吗？\n麻袋里的其他箱子保持不变，取出的箱子留在[合并装袋]页。（可以装进其他麻袋，或按原箱出库准备）",
+      "bagRemoveConfirmReady": "\n\n这一箱已经出库准备。只取消这一箱的出库准备，并从 Shipment V2 的待出库列表中移除。麻袋的唛头号由其余箱子继续使用。",
+      "bagRemoveDone": "已把 {{box}} 箱从麻袋 {{no}} 里取出。请在[合并装袋]页重新决定。",
       "boxLabelAgainHint": "重新打印勾选箱子的箱子标签（采购单号-箱号）。",
       "drop": "取消采购单",
       "dropHint": "取消勾选箱子的采购单。已预留的库存会被释放，已取出的商品会回到库存[待上架]，需要重新上架。",
@@ -1748,7 +1765,16 @@
       "registerFailed": "已打印 {{count}} 张库位标签，但新库位登记失败。（这些库位会在第一次上架时自动登记）",
       "needWorkerNew": "登记新库位前请先选择负责人。",
       "loadError": "库位列表加载失败。",
-      "empty": "没有已登记的库位，请在上方输入编号。"
+      "empty": "没有已登记的库位，请在上方输入编号。",
+      "removeSelected": "删除所选库位（{{count}}）",
+      "removeSelectedHint": "从列表中删除建错的库位。请先在下面点击编号选中，再点此按钮。有库存的库位不能删除。",
+      "removing": "删除中...",
+      "removeNeedWorker": "删除库位前请先选择负责人。",
+      "removeHasStock": "有库存的库位不能删除: {{codes}}\n请先移库或取出后再试。",
+      "removeConfirm": "删除 {{count}} 个库位吗？\n{{codes}}\n\n只从列表中移除，以前的库存记录仍会保留。再次使用同一编号时会恢复。",
+      "removeConfirmMore": "{{codes}} 等另外 {{count}} 个",
+      "removeDone": "已删除 {{count}} 个库位。",
+      "removeError": "库位删除失败。"
     }
   },
   "sellerInquiry": {
@@ -1801,7 +1827,6 @@
     },
     "colKind": "类别",
     "accountTitle": "1688 账号 {{badge}}",
-    "photoMore": "+{{count}}",
     "photoOpen": "查看大图",
     "statusModal": {
       "title": "更改处理状态",

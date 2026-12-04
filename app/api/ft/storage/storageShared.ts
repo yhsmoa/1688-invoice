@@ -50,6 +50,9 @@ const STORAGE_ERROR_MESSAGE: Record<string, string> = {
   MOVE_INVALID_QTY: '옮길 수량이 위치 재고보다 많거나 올바르지 않습니다.',
   // ── 위치 미리 등록 (supabase/storage/015_storage_location_register.sql) ──
   LOCATION_INVALID_CODE: '위치 번호는 영문 · 숫자 · 기호를 띄어쓰기 없이 20자까지 쓸 수 있습니다.',
+  // ── 위치 삭제 (supabase/storage/020_storage_location_remove.sql) ──
+  LOCATION_NOT_FOUND: '없는 위치이거나 이미 삭제된 위치입니다. 새로고침 후 확인하세요.',
+  LOCATION_NOT_EMPTY: '재고가 들어 있는 위치는 삭제할 수 없습니다. 재고를 옮기거나 꺼낸 뒤 다시 시도하세요.',
   // ── 와우출고 (supabase/storage/005_wow.sql · 006_wow_stage.sql · 008_wow_ready.sql) ──
   PICK_BOX_WOW: '와우출고 박스에는 [쉽먼트]로 담을 수 없습니다.',
   PICK_OVER_AVAILABLE: '와우출고 출고예정 수량은 꺼낼 수 없습니다. 잔여수량까지만 꺼내 주세요.',
@@ -88,6 +91,8 @@ const STORAGE_ERROR_MESSAGE: Record<string, string> = {
   WOW_BAG_NOT_OPEN: '이미 출고준비된 마대이거나 없는 마대입니다. 새로고침 후 확인하세요.',
   WOW_BAG_PARTIAL: '마대는 통째로 출고준비해야 합니다. 그 마대의 박스를 모두 선택해 주세요.',
   WOW_NOT_PACKED: '부착완료 전이거나 이미 출고준비된 박스가 있습니다. 새로고침 후 확인하세요.',
+  // ── 마대에서 박스 빼기 (supabase/storage/021_wow_bag_remove.sql) ──
+  WOW_NOT_IN_BAG: '마대에 담겨 있지 않은 박스입니다. 새로고침 후 확인하세요.',
   // ── 와우출고 박스 나누기 (supabase/storage/019_wow_box_split.sql · 로켓 routes/rkWowSplit.js) ──
   WOW_SPLIT_PENDING: '앞선 박스 나누기를 반영하는 중입니다. 잠시 후 다시 시도하세요.',
   WOW_SPLIT_DOCS: '부착문서 · 동봉문서가 등록된 박스는 나눌 수 없습니다.',

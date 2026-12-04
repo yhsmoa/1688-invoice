@@ -3,7 +3,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStorage } from '../hooks/StorageContext';
-import { registerLocations, useLocations } from '../hooks/useLocations';
+import { registerLocations, removeLocations, useLocations } from '../hooks/useLocations';
 import {
   compareLocationCodes,
   groupLocationCodes,
@@ -29,6 +29,11 @@ import LocationGroupCard from './LocationGroupCard';
 //     · 그래야 다음에 [다음 번호] 가 이미 뽑은 번호를 건너뛴다
 //     · 인쇄가 실패하면 등록하지 않는다 (라벨 없는 위치가 생기지 않게)
 //     · 등록만 실패하면 알려 준다 — 그 위치는 첫 배치 때 자동으로 등록된다
+//
+//   [선택한 위치 삭제] — 잘못 만든 번호 정리 (DELETE /api/ft/storage/locations)
+//     · 담긴 번호 중 등록된 위치만 지운다 (새 위치는 아직 등록 전이라 대상이 아니다)
+//     · 재고가 들어 있는 위치는 지울 수 없다 — 화면에서 먼저 막고, 서버가 다시 확인한다
+//     · 행을 없애지 않고 목록에서만 뺀다. 같은 번호를 다시 넣으면 새 위치로 담기고, 인쇄하면 되살아난다
 // ============================================================
 
 interface LocationLabelModalProps {
@@ -42,6 +47,9 @@ interface Notice { kind: 'ok' | 'error' | 'warn'; text: string }
 /** 위치마다 뽑는 장수의 최대 */
 const COPIES_MAX = 10;
 
+/** 삭제 확인 창에 번호를 그대로 적는 최대 개수 (넘으면 "외 n개") */
+const REMOVE_CONFIRM_PREVIEW = 20;
+
 const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, onClose }) => {
   const { t } = useTranslation();
   const { worker } = useStorage();
@@ -51,25 +59,30 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
   const [text, setText] = useState('');
   const [copiesText, setCopiesText] = useState('1');
   const [printing, setPrinting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   // ============================================================
   // 등록된 위치 · 새 위치
   // ============================================================
+  //   쓰는 위치(active)만 등록된 위치로 본다 — 삭제된 번호는 없는 번호와 같다 (다시 넣으면 새 위치)
   const active = useMemo(() => locations.filter((l) => l.active), [locations]);
-  const registered = useMemo(() => new Set(locations.map((l) => l.code)), [locations]);
+  const registered = useMemo(() => new Set(active.map((l) => l.code)), [active]);
   const qtyByCode = useMemo(() => new Map(active.map((l) => [l.code, l.qty])), [active]);
   const groups = useMemo(() => groupLocationCodes(active.map((l) => l.code)), [active]);
 
   /** 인쇄 순서 = 번호순 */
   const codes = useMemo(() => Array.from(selected).sort(compareLocationCodes), [selected]);
   const newCodes = useMemo(() => codes.filter((c) => !registered.has(c)), [codes, registered]);
+  /** 삭제 대상 = 담긴 번호 중 등록된 위치 */
+  const removeTargets = useMemo(() => codes.filter((c) => registered.has(c)), [codes, registered]);
 
   const copies = Number(copiesText);
   const copiesValid = Number.isInteger(copies) && copies >= 1 && copies <= COPIES_MAX;
   const ready = !loading && !loadError;
+  const busy = printing || removing;
   const needWorker = newCodes.length > 0 && !worker;
-  const canPrint = ready && !printing && codes.length > 0 && copiesValid && !needWorker;
+  const canPrint = ready && !busy && codes.length > 0 && copiesValid && !needWorker;
 
   // ============================================================
   // 담기 · 빼기
@@ -161,6 +174,48 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
   };
 
   // ============================================================
+  // 선택한 위치 삭제 (잘못 만든 번호 정리)
+  // ============================================================
+  const handleRemove = async () => {
+    if (busy || !ready || removeTargets.length === 0) return;
+    if (!worker) {
+      setNotice({ kind: 'error', text: t('storage.locLabel.removeNeedWorker') });
+      return;
+    }
+    // 재고가 든 위치가 섞여 있으면 하나도 지우지 않는다 (서버 규칙과 같다)
+    const withStock = removeTargets.filter((c) => (qtyByCode.get(c) ?? 0) !== 0);
+    if (withStock.length > 0) {
+      playErrorSound();
+      setNotice({ kind: 'error', text: t('storage.locLabel.removeHasStock', { codes: withStock.join(', ') }) });
+      return;
+    }
+    const preview = removeTargets.slice(0, REMOVE_CONFIRM_PREVIEW).join(', ');
+    const rest = removeTargets.length - REMOVE_CONFIRM_PREVIEW;
+    const listed = rest > 0 ? t('storage.locLabel.removeConfirmMore', { codes: preview, count: rest }) : preview;
+    if (!window.confirm(t('storage.locLabel.removeConfirm', { count: removeTargets.length, codes: listed }))) return;
+
+    setRemoving(true);
+    setNotice(null);
+    try {
+      const removed = await removeLocations(removeTargets, worker);
+      // 지운 번호를 담긴 채로 두면 새 위치로 바뀌어 보인다 → 함께 뺀다
+      setSelected((prev) => {
+        const next = new Set(prev);
+        removeTargets.forEach((c) => next.delete(c));
+        return next;
+      });
+      setNotice({ kind: 'ok', text: t('storage.locLabel.removeDone', { count: removed }) });
+    } catch (err) {
+      console.error('위치 삭제 오류:', err);
+      playErrorSound();
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : t('storage.locLabel.removeError') });
+    } finally {
+      await reload();   // 성공 · 거절 모두 최신 목록 · 재고로
+      setRemoving(false);
+    }
+  };
+
+  // ============================================================
   // 렌더
   // ============================================================
   return (
@@ -168,7 +223,7 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
       <div className="storage-modal storage-modal--wide storage-loc-modal" role="dialog" aria-label={t('storage.locLabel.title')}>
         <div className="storage-modal-head">
           <h3>{t('storage.locLabel.title')}</h3>
-          <button type="button" className="storage-modal-x" onClick={onClose} disabled={printing}>✕</button>
+          <button type="button" className="storage-modal-x" onClick={onClose} disabled={busy}>✕</button>
         </div>
 
         {/* ── 1) 번호 넣기 ── */}
@@ -179,9 +234,9 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
             autoFocus
             placeholder={t('storage.locLabel.inputPlaceholder')}
             onChange={(e) => setText(e.target.value)}
-            disabled={printing}
+            disabled={busy}
           />
-          <button type="submit" className="storage-btn" disabled={printing || !ready || !text.trim()}>
+          <button type="submit" className="storage-btn" disabled={busy || !ready || !text.trim()}>
             {t('storage.locLabel.add')}
           </button>
         </form>
@@ -193,7 +248,7 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
             <div className="storage-loc-group-head">
               <strong className="storage-loc-group-title">{t('storage.locLabel.newTitle', { count: newCodes.length })}</strong>
               <span className="storage-hint">{t('storage.locLabel.newHint')}</span>
-              <button type="button" className="storage-link-btn" onClick={() => removeCodes(newCodes)} disabled={printing}>
+              <button type="button" className="storage-link-btn" onClick={() => removeCodes(newCodes)} disabled={busy}>
                 {t('storage.locLabel.clearAll')}
               </button>
             </div>
@@ -205,7 +260,7 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
                   className="storage-loc-chip is-on"
                   title={t('storage.locLabel.removeHint')}
                   onClick={() => removeCodes([code])}
-                  disabled={printing}
+                  disabled={busy}
                 >
                   {code} ✕
                 </button>
@@ -218,11 +273,22 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
         <div className="storage-loc-list-head">
           <strong>{t('storage.locLabel.listTitle', { count: active.length })}</strong>
           <span className="storage-hint">{t('storage.locLabel.listHint')}</span>
+          <button
+            type="button"
+            className="storage-btn storage-loc-remove-btn"
+            onClick={handleRemove}
+            disabled={busy || !ready || removeTargets.length === 0}
+            title={t('storage.locLabel.removeSelectedHint')}
+          >
+            {removing
+              ? t('storage.locLabel.removing')
+              : t('storage.locLabel.removeSelected', { count: removeTargets.length })}
+          </button>
         </div>
         {loadError ? (
           <div className="storage-message is-error">
             {t('storage.locLabel.loadError')}{' '}
-            <button type="button" className="storage-link-btn" onClick={reload}>{t('storage.refresh')}</button>
+            <button type="button" className="storage-link-btn" onClick={reload} disabled={busy}>{t('storage.refresh')}</button>
           </div>
         ) : loading && locations.length === 0 ? (
           <div className="storage-empty">{t('storage.loading')}</div>
@@ -236,7 +302,7 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
                 group={group}
                 selected={selected}
                 qtyByCode={qtyByCode}
-                disabled={printing}
+                disabled={busy}
                 onToggle={toggle}
                 onSetAll={setAll}
                 onAddNew={addCodes}
@@ -253,7 +319,7 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
           <span className="storage-loc-summary">
             {t('storage.locLabel.summary', { total: codes.length, added: newCodes.length })}
             {codes.length > 0 && (
-              <button type="button" className="storage-link-btn" onClick={() => removeCodes(codes)} disabled={printing}>
+              <button type="button" className="storage-link-btn" onClick={() => removeCodes(codes)} disabled={busy}>
                 {t('storage.locLabel.clearSelected')}
               </button>
             )}
@@ -268,11 +334,11 @@ const LocationLabelModal: React.FC<LocationLabelModalProps> = ({ initialCodes, o
               value={copiesText}
               onChange={(e) => setCopiesText(e.target.value)}
               onFocus={(e) => e.target.select()}
-              disabled={printing}
+              disabled={busy}
             />
             {t('storage.locLabel.copiesAfter')}
           </label>
-          <button type="button" className="storage-btn" onClick={onClose} disabled={printing}>
+          <button type="button" className="storage-btn" onClick={onClose} disabled={busy}>
             {t('storage.close')}
           </button>
           <button type="button" className="storage-btn storage-btn--primary" onClick={handlePrint} disabled={!canPrint}>

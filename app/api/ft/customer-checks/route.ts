@@ -5,6 +5,7 @@ import {
   CUSTOMER_CONFIRM_MAX_ATTACHMENTS,
   customerConfirmFileField,
 } from '../../../../lib/customerConfirm';
+import { removeCheckImages, uploadCheckImage, type StoredCheckImage } from '../../../../lib/customerCheckStorage';
 import {
   CHECK_PAGE_SIZE,
   CHECK_SIZE_CODES,
@@ -31,9 +32,9 @@ export const dynamic = 'force-dynamic';
 //
 //   스키마: supabase/inspection/001_customer_checks.sql
 //   이미지: Supabase Storage 공개 버킷 customer-confirm — 경로 {check_id}/{ts}-{n}.{ext}
+//           (올리기 · 지우기 = lib/customerCheckStorage.ts, 만든 뒤 사진 추가 = [id]/images)
 // ============================================================
 
-const STORAGE_BUCKET = 'customer-confirm';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SUPABASE_PAGE = 1000;   // PostgREST 기본 응답 제한
 
@@ -102,17 +103,6 @@ const int = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isInteger(n) ? n : null;
 };
-
-async function uploadImage(checkId: string, file: File, batchTs: number, index: number): Promise<{ path: string; url: string }> {
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-  const path = `${checkId}/${batchTs}-${index + 1}.${ext}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const { error } = await supabase.storage
-    .from(STORAGE_BUCKET)
-    .upload(path, buffer, { contentType: file.type || 'image/jpeg', upsert: false });
-  if (error) throw new Error(`이미지 업로드 실패: ${error.message}`);
-  return { path, url: supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl };
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -188,9 +178,9 @@ export async function POST(request: NextRequest) {
         // ── 2. id 발급 → 이미지 업로드 ──
         checkId = randomUUID();
         const batchTs = Date.now();
-        const images: { path: string; url: string }[] = [];
+        const images: StoredCheckImage[] = [];
         for (let i = 0; i < files.length; i++) {
-          const up = await uploadImage(checkId, files[i], batchTs, i);
+          const up = await uploadCheckImage(checkId, files[i], batchTs, i);
           uploaded.push(up.path);
           images.push(up);
         }
@@ -250,9 +240,7 @@ export async function POST(request: NextRequest) {
         if (checkId) {
           await supabase.from('ft_customer_checks').delete().eq('id', checkId);
         }
-        if (uploaded.length > 0) {
-          await supabase.storage.from(STORAGE_BUCKET).remove(uploaded);
-        }
+        await removeCheckImages(uploaded);
         failed.push({
           item_no: item.item_no || item.id,
           error: err instanceof Error ? err.message : '알 수 없는 오류',

@@ -117,6 +117,12 @@
   font-size: 13px;
 }
 
+/* [선택한 위치 삭제] — 목록 머리의 오른쪽 끝 */
+.storage-loc-remove-btn {
+  margin-left: auto;
+  padding: 5px 10px;
+}
+
 .storage-loc-list {
   display: flex;
   flex-direction: column;
