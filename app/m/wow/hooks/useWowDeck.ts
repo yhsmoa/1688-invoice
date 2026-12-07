@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import type { WowWorkCard, WowWorkDeck } from '../../../storage/types';
+import type { WowSizeChoice } from '../../../storage/utils/wowBoxSize';
 import { fetchWorkDeck, postWork, SAVE_RETRIES, WowWorkError, type WorkCardRef, type WorkMoveRef } from '../utils/wowWorkApi';
 
 // ============================================================
@@ -14,7 +15,8 @@ import { fetchWorkDeck, postWork, SAVE_RETRIES, WowWorkError, type WorkCardRef, 
 //                위치 카드에서 몫보다 적게 꺼내면 나머지가 다른 카드로 다시 나오므로,
 //                저장한 뒤에는 부르는 쪽이 reload 로 카드를 새로 받는다 (여기서 카드를 고쳐 넣지 않는다)
 //   · saveMemo : 메모 저장 ('' = 지움). 메모는 카드 구성을 바꾸지 않아 그 카드만 고쳐 넣는다
-//   · changeSize : 담는 박스의 크기 변경. 카드는 그대로라 박스의 크기만 고쳐 넣는다
+//   · changeSize : 담는 박스의 크기 변경 (실제 치수 또는 비닐). 카드는 그대로라 박스의 크기만 고쳐 넣는다.
+//                등급(극소 ~ 대2)은 서버가 치수로 정해 돌려준다 — 등급이 바뀌었으면 박스 라벨을 다시 뽑아야 한다 (relabel)
 //   · complete : [작업완료]
 //   · splitBox : [박스 나누기] — 고른 카드를 새 박스로 넘긴다 (새 박스 번호는 서버가 로켓에서 받아 온다).
 //                카드 구성이 바뀌므로 끝난 뒤에는 부르는 쪽이 reload 로 카드를 새로 받는다.
@@ -24,19 +26,28 @@ import { fetchWorkDeck, postWork, SAVE_RETRIES, WowWorkError, type WorkCardRef, 
 //   실패는 그대로 던진다 (WowWorkError).
 // ============================================================
 
-/** 박스 크기 변경 결과 — prev = 바꾸기 전 크기(없었으면 null) · changed = 실제로 바뀌었는지 */
+/**
+ * 박스 크기 변경 결과 — prev · prevDims = 바꾸기 전 등급 · 치수(없었으면 null) · size · dims = 저장된 등급 · 치수
+ * changed = 실제로 바뀌었는지 · relabel = 등급이 바뀌어 박스 라벨을 다시 뽑아야 하는지
+ */
 export interface SizeChange {
   prev: string | null;
+  prevDims: string | null;
   size: string;
+  dims: string | null;
   changed: boolean;
+  relabel: boolean;
 }
 
-/** 박스 나누기 결과 — 새 박스의 번호 · 크기 · 넘어간 수량 */
+/** 박스 나누기 결과 — 새 박스의 번호 · 크기(등급 · 치수 — 치수는 비닐이거나 적지 못했으면 null) · 넘어간 수량 */
 export interface SplitDone {
   newBoxNo: number;
   boxSize: string;
+  boxDims: string | null;
   movedQty: number;
 }
+
+const textOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
 const cardRef = (card: WowWorkCard): WorkCardRef => ({
   product_id: card.product_id,
@@ -91,14 +102,17 @@ export function useWowDeck(boxId: string, operatorName: string) {
     commit({ ...cur, cards: cur.cards.map((c) => (c.key === card.key ? { ...c, ...patch } : c)) });
   }, [boxId, operatorName, commit]);
 
-  // ── 박스 크기 변경 (서버가 돌려준 크기로 머리의 크기만 고친다) ──
-  const changeSize = useCallback(async (boxSize: string): Promise<SizeChange> => {
-    const res = await postWork(boxId, operatorName, { action: 'size', box_size: boxSize }, SAVE_RETRIES);
-    const size = typeof res.size === 'string' && res.size ? res.size : boxSize;
-    const prev = typeof res.prev === 'string' && res.prev ? res.prev : null;
+  // ── 박스 크기 변경 (서버가 돌려준 등급 · 치수로 머리의 크기만 고친다) ──
+  const changeSize = useCallback(async (choice: WowSizeChoice): Promise<SizeChange> => {
+    const res = await postWork(boxId, operatorName, { action: 'size', box_size: choice.size, box_dims: choice.dims }, SAVE_RETRIES);
+    const size = textOrNull(res.size) ?? choice.size;
+    const dims = 'dims' in res ? textOrNull(res.dims) : choice.dims;
     const cur = latestRef.current;
-    if (cur) commit({ ...cur, box: { ...cur.box, box_size: size } });
-    return { prev, size, changed: res.changed === true };
+    if (cur) commit({ ...cur, box: { ...cur.box, box_size: size, box_dims: dims } });
+    return {
+      prev: textOrNull(res.prev), prevDims: textOrNull(res.prev_dims), size, dims,
+      changed: res.changed === true, relabel: res.relabel === true,
+    };
   }, [boxId, operatorName, commit]);
 
   // ── 작업완료 ──
@@ -107,14 +121,14 @@ export function useWowDeck(boxId: string, operatorName: string) {
   }, [boxId, operatorName]);
 
   // ── 박스 나누기 (결과를 읽을 수 없으면 "됐는지 모름" 으로 던진다 — 부르는 쪽이 카드를 새로 받아 확인한다) ──
-  const splitBox = useCallback(async (boxSize: string, moves: WorkMoveRef[]): Promise<SplitDone> => {
-    const res = await postWork(boxId, operatorName, { action: 'split', box_size: boxSize, cards: moves });
+  const splitBox = useCallback(async (choice: WowSizeChoice, moves: WorkMoveRef[]): Promise<SplitDone> => {
+    const res = await postWork(boxId, operatorName, { action: 'split', box_size: choice.size, box_dims: choice.dims, cards: moves });
     const { new_box_no: newBoxNo, box_size: size, moved_qty: movedQty } = res;
     if (typeof newBoxNo !== 'number' || !Number.isInteger(newBoxNo)
       || typeof size !== 'string' || typeof movedQty !== 'number' || !Number.isInteger(movedQty)) {
       throw new WowWorkError('', { network: true });
     }
-    return { newBoxNo, boxSize: size, movedQty };
+    return { newBoxNo, boxSize: size, boxDims: textOrNull(res.box_dims), movedQty };
   }, [boxId, operatorName]);
 
   return { deck, loadSeq, reload, open, find, saveMemo, changeSize, complete, splitBox };

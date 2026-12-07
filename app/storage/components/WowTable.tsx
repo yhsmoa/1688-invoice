@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WowLine, WowStage } from '../types';
 import { formatDateTime, formatMonthDay } from '../utils/storageFormat';
+import { wowBoxSizeText } from '../utils/wowBoxSize';
 import { WOW_PICKED_STAGES } from '../utils/wowStage';
 import ProductCell from './ProductCell';
 
@@ -307,7 +308,9 @@ const WowTable: React.FC<WowTableProps> = ({
           )}
           <strong className="wow-box-code">{head.order_number}-{head.box_no}</strong>
           {head.center && <span className="wow-box-meta"><Icon d={ICON.pin} />{head.center}</span>}
-          {head.box_size && <span className="wow-box-meta"><Icon d={ICON.box} />{head.box_size}</span>}
+          {(head.box_dims || head.box_size) && (
+            <span className="wow-box-meta"><Icon d={ICON.box} />{wowBoxSizeText(head.box_size, head.box_dims)}</span>
+          )}
           <span className="wow-muted">{t('storage.wow.boxMeta', { kinds })}</span>
           <span className="wow-totals">
             <span>{t('storage.wow.requested')}<strong>{totalQty}</strong></span>

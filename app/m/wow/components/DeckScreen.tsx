@@ -8,6 +8,7 @@ import { useWowDeck } from '../hooks/useWowDeck';
 import { useDeckScroll } from '../hooks/useDeckScroll';
 import { firstUnmarked, formatMonthDay, hasLocation, nextUnmarked, summarize } from '../utils/cardState';
 import { boxLabel } from '../utils/orderCode';
+import type { WowSizeChoice } from '../../../storage/utils/wowBoxSize';
 import { boxSizeName } from '../utils/boxSize';
 import { workErrorText } from '../utils/errorText';
 import { playOkSound, playShortSound } from '../../utils/sound';
@@ -37,8 +38,9 @@ import './DeckScreen.css';
 //   · 표시(찾음 · 부족 · 수정 · 취소)를 저장하면 그때마다 카드를 새로 받는다 — 카드 구성이 바뀔 수 있어서다.
 //     받는 동안 화면은 그대로 두고, 받은 뒤 보던 카드 자리를 지킨 다음 다음 미처리 카드로 넘어간다
 //   · 메모는 그 카드만 고친다
-//   · 담는 박스의 크기는 머리의 [📦 크기 ▾] · 정리 카드의 버튼으로 바꾼다 (SizeSheet). 바뀌면 박스 라벨을 다시 뽑아야 한다
-//     크기는 창고에서 쓰는 이름으로 보여 준다 (비닐 · 100 ~ 160 이하 박스 — ../utils/boxSize.ts). 저장되는 값은 그대로다
+//   · 담는 박스의 크기는 머리의 [📦 크기 ▾] · 정리 카드의 버튼으로 바꾼다 (SizeSheet) — 실제 치수(가로×세로×높이)나 비닐을 적는다.
+//     한국이 쓰는 등급(극소 ~ 대2)은 서버가 치수로 정한다. 등급이 바뀌었을 때만 박스 라벨을 다시 뽑아야 한다 (라벨에는 등급이 찍힌다)
+//     크기는 적어 둔 치수로, 치수가 없으면 창고에서 쓰는 이름으로 보여 준다 (비닐 · 100 ~ 160 이하 박스 — ../utils/boxSize.ts)
 //   · 큰 상자로도 다 안 들어가면 크기 창의 [박스 나누기] (SplitSheet) — 지금 카드의 나머지와 뒤 카드를 새 박스로 넘긴다.
 //     새 박스 번호는 로켓이 정해 돌려준다 (SplitDoneSheet 로 알린다). 끝나면 카드를 새로 받는다 — 넘어간 카드는 이 박스에서 빠진다.
 //     응답을 받지 못하면 새로 받은 카드로 나뉘었는지 확인한다 (나뉘었으면 번호는 목록에서 본다)
@@ -52,8 +54,8 @@ interface DeckScreenProps {
   operatorName: string;
   /** 목록으로 — message 가 있으면 목록에서 안내로 띄운다 */
   onExit: (message?: string) => void;
-  /** 박스 크기가 바뀜 — 목록의 같은 박스도 맞춰 고치게 알린다 */
-  onSizeChanged: (boxSize: string) => void;
+  /** 박스 크기가 바뀜 (등급 · 치수) — 목록의 같은 박스도 맞춰 고치게 알린다 */
+  onSizeChanged: (boxSize: string, boxDims: string | null) => void;
   notify: (text: string) => void;
 }
 
@@ -64,6 +66,7 @@ type ConfirmKind = 'short' | 'none';
 interface SplitNotice {
   newLabel: string | null;
   boxSize: string;
+  boxDims: string | null;
   movedQty: number;
 }
 
@@ -89,8 +92,9 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
   const [splitNotice, setSplitNotice] = useState<SplitNotice | null>(null);
 
   const label = boxLabel(box);
-  /** 담는 박스의 크기 — 카드를 받은 뒤에는 서버가 준 값 */
+  /** 담는 박스의 크기 (등급 · 적어 둔 치수) — 카드를 받은 뒤에는 서버가 준 값 */
   const boxSize = deck ? deck.box.box_size : box.box_size;
+  const boxDims = deck ? deck.box.box_dims : box.box_dims;
   const headMeta = [box.center, formatMonthDay(box.arrival_date)].filter(Boolean).join(' · ');
   const onEnd = !deck || index >= cards.length;
   const current: WowWorkCard | null = onEnd ? null : cards[index];
@@ -272,16 +276,19 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
   }), [run, memoCard, saveMemo, resync, onExit, notify, t]);
 
   // ============================================================
-  // 박스 크기 변경 — 누른 크기를 바로 저장한다. 바뀌지 않았으면(같은 크기) 창만 닫는다
+  // 박스 크기 변경 — 고른 크기를 바로 저장한다. 바뀌지 않았으면(같은 크기) 창만 닫는다
+  //   등급이 바뀌었으면 박스 라벨을 다시 뽑으라고 알린다 (치수만 바뀌면 라벨은 그대로다)
   // ============================================================
-  const handleSizePick = useCallback((size: string) => run(async () => {
+  const handleSizePick = useCallback((choice: WowSizeChoice) => run(async () => {
     try {
-      const result = await changeSize(size);
+      const result = await changeSize(choice);
       setSizeOpen(false);
-      onSizeChanged(result.size);
+      onSizeChanged(result.size, result.dims);
       if (!result.changed) return;
       playOkSound();
-      notify(t('mobile.wow.size.changed', { prev: boxSizeName(result.prev, t), size: boxSizeName(result.size, t) }));
+      notify(t(result.relabel ? 'mobile.wow.size.changed' : 'mobile.wow.size.saved', {
+        prev: boxSizeName(result.prev, t, result.prevDims), size: boxSizeName(result.size, t, result.dims),
+      }));
     } catch (e) {
       const { gone } = await resync();
       if (!mountedRef.current) return;
@@ -302,15 +309,16 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
     setSplitKey(current.key);
   }, [current]);
 
-  const handleSplit = useCallback((size: string, moves: WorkMoveRef[]) => run(async () => {
+  const handleSplit = useCallback((choice: WowSizeChoice, moves: WorkMoveRef[]) => run(async () => {
     // 1) 요청 (다시 보내지 않는다 — 두 번 가면 두 번 나뉜다)
     let notice: SplitNotice | null = null;
     let failed: unknown = null;
     try {
-      const done = await splitBox(size, moves);
+      const done = await splitBox(choice, moves);
       notice = {
         newLabel: boxLabel({ order_number: box.order_number, box_no: done.newBoxNo }),
         boxSize: done.boxSize,
+        boxDims: done.boxDims,
         movedQty: done.movedQty,
       };
     } catch (e) {
@@ -323,8 +331,9 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
     setSplitKey(null);
 
     // 3) 응답을 받지 못했는데 새로 받은 카드가 보낸 대로 나뉘어 있다 = 나뉜 것이다 (새 번호만 모른다)
+    //    새 박스는 고른 등급으로 만들어졌다. 치수까지 적혔는지는 알 수 없어 등급으로만 알린다
     if (!notice && isWowWorkError(failed) && failed.network && fresh && isSplitApplied(fresh.cards, moves)) {
-      notice = { newLabel: null, boxSize: size, movedQty: moves.reduce((s, m) => s + m.move_qty, 0) };
+      notice = { newLabel: null, boxSize: choice.size, boxDims: null, movedQty: moves.reduce((s, m) => s + m.move_qty, 0) };
     }
 
     if (notice) {
@@ -401,7 +410,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
             aria-label={t('mobile.wow.size.title')}
             title={t('mobile.wow.size.title')}
           >
-            <span aria-hidden="true">📦</span> {boxSizeName(boxSize, t)} ▾
+            <span aria-hidden="true">📦</span> {boxSizeName(boxSize, t, boxDims)} ▾
           </button>
           {headMeta && <small>{headMeta}</small>}
         </div>
@@ -446,6 +455,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
               summary={summary}
               boxLabel={label}
               boxSize={boxSize}
+              boxDims={boxDims}
               busy={busy}
               onChangeSize={() => setSizeOpen(true)}
               onJump={(i) => goTo(i)}
@@ -520,9 +530,10 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
       {sizeOpen && (
         <SizeSheet
           label={label}
-          current={boxSize}
+          size={boxSize}
+          dims={boxDims}
           busy={busy}
-          onPick={(size) => { handleSizePick(size); }}
+          onPick={(choice) => { handleSizePick(choice); }}
           canSplit={current !== null}
           onSplit={handleSplitOpen}
           onClose={() => setSizeOpen(false)}
@@ -535,7 +546,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
           cards={cards}
           index={splitIndex}
           busy={busy}
-          onSplit={(size, moves) => { handleSplit(size, moves); }}
+          onSplit={(choice, moves) => { handleSplit(choice, moves); }}
           onClose={() => setSplitKey(null)}
           notify={notify}
         />
@@ -544,6 +555,7 @@ const DeckScreen: React.FC<DeckScreenProps> = ({ box, operatorName, onExit, onSi
         <SplitDoneSheet
           newLabel={splitNotice.newLabel}
           boxSize={splitNotice.boxSize}
+          boxDims={splitNotice.boxDims}
           movedQty={splitNotice.movedQty}
           onClose={() => setSplitNotice(null)}
         />

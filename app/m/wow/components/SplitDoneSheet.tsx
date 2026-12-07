@@ -17,14 +17,16 @@ import './WowSheet.css';
 interface SplitDoneSheetProps {
   /** 새 박스 (발주번호-박스번호). null = 번호를 받지 못함 */
   newLabel: string | null;
+  /** 새 박스의 등급 · 적힌 치수 (비닐이거나 치수를 적지 못했으면 null — 그때는 등급의 이름으로 보인다) */
   boxSize: string;
+  boxDims: string | null;
   movedQty: number;
   onClose: () => void;
 }
 
-const SplitDoneSheet: React.FC<SplitDoneSheetProps> = ({ newLabel, boxSize, movedQty, onClose }) => {
+const SplitDoneSheet: React.FC<SplitDoneSheetProps> = ({ newLabel, boxSize, boxDims, movedQty, onClose }) => {
   const { t } = useTranslation();
-  const sizeName = boxSizeName(boxSize, t);
+  const sizeName = boxSizeName(boxSize, t, boxDims);
 
   return (
     <div className="mob-sheet-back">

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playErrorSound } from '../utils/storageFormat';
+import { wowBoxSizeText } from '../utils/wowBoxSize';
 import type { WowBox } from './WowTable';
 
 // ============================================================
@@ -140,7 +141,7 @@ const WowPackModal: React.FC<WowPackModalProps> = ({ candidates, openBags, onSav
                 <input type="checkbox" className="wow-check" checked={picked.has(b.id)} onChange={() => toggle(b.id)} disabled={saving} />
                 <span className="wow-seq-num">{head.ship_seq}</span>
                 <strong>{head.order_number}-{head.box_no}</strong>
-                <span className="wow-muted">{[head.center, head.box_size].filter(Boolean).join(' · ')}</span>
+                <span className="wow-muted">{[head.center, wowBoxSizeText(head.box_size, head.box_dims)].filter(Boolean).join(' · ')}</span>
               </label>
             );
           })}

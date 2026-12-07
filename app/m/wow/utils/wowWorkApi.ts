@@ -122,13 +122,19 @@ export interface WorkMoveRef extends WorkCardRef {
   move_qty: number;
 }
 
+/** 고른 박스 크기 — box_size = 등급 · box_dims = 실제 치수 (비닐은 null). 치수가 있으면 등급은 서버가 다시 정한다 */
+export interface WorkSizeRef {
+  box_size: string;
+  box_dims: string | null;
+}
+
 export type WorkAction =
   | { action: 'open' }
   | ({ action: 'find'; found_qty: number | null } & WorkCardRef)
   | ({ action: 'memo'; memo: string } & WorkCardRef)
-  | { action: 'size'; box_size: string }
+  | ({ action: 'size' } & WorkSizeRef)
   | { action: 'complete' }
-  | { action: 'split'; box_size: string; cards: WorkMoveRef[] };
+  | ({ action: 'split'; cards: WorkMoveRef[] } & WorkSizeRef);
 
 /**
  * 저장 요청. retries 를 주면 연결 문제일 때만 그만큼 더 보낸다.

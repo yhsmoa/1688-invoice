@@ -15,6 +15,7 @@ import type { WowLine, WowStage } from '../types';
 import { downloadPost } from '../utils/downloadPost';
 import { playErrorSound } from '../utils/storageFormat';
 import { printWowBoxLabels } from '../utils/printWowBoxLabels';
+import type { WowSizeChoice } from '../utils/wowBoxSize';
 import { toMarkingEntries } from '../utils/wowMarkingLabels';
 import { WOW_STAGES } from '../utils/wowStage';
 import './Wow.css';
@@ -313,9 +314,9 @@ const Wow: React.FC = () => {
     setSplitId(box.id);
   }, [worker, checkedBoxes, t]);
 
-  const handleSplitSave = useCallback(async (box: WowBox, boxSize: string, products: WowSplitProduct[]) => {
+  const handleSplitSave = useCallback(async (box: WowBox, choice: WowSizeChoice, products: WowSplitProduct[]) => {
     const { user_id, order_number } = box.lines[0];
-    await runTool('split', { action: 'split', wow_box_id: box.id, box_size: boxSize, products }, (json) => {
+    await runTool('split', { action: 'split', wow_box_id: box.id, box_size: choice.size, box_dims: choice.dims, products }, (json) => {
       const newNo = Number(json.new_box_no);
       setSplitNew({ from_id: box.id, user_id, order_number, box_no: newNo });
       return {
@@ -568,7 +569,7 @@ const Wow: React.FC = () => {
         <WowPackModal candidates={packCandidates} openBags={openBags} onSave={handlePackSave} onClose={() => setModal(null)} />
       )}
       {splitBox && (
-        <WowSplitModal box={splitBox} onSave={(size, products) => handleSplitSave(splitBox, size, products)} onClose={() => setSplitId('')} />
+        <WowSplitModal box={splitBox} onSave={(choice, products) => handleSplitSave(splitBox, choice, products)} onClose={() => setSplitId('')} />
       )}
     </section>
   );

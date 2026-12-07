@@ -925,6 +925,38 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── 새 박스 크기: 직접 입력 (가로 × 세로 × 높이) — 크기 단추 줄의 맨 끝 (창 너비 안에서 단추와 한 줄) ── */
+.wow-split-dims {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 10px;
+  border-left: 1px solid #e5e7eb;
+}
+
+.wow-split-dims .wow-split-input {
+  width: 48px;
+  height: 36px;
+}
+
+.wow-split-dims-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #374151;
+}
+
+.wow-split-dims-x,
+.wow-split-dims-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.wow-pack-target.is-on .wow-split-dims-sub {
+  color: #1d4ed8;
+}
+
 /* ── 요약: 이 박스에 남음 → 새 박스 ── */
 .wow-split-summary {
   display: flex;

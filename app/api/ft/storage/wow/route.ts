@@ -23,9 +23,10 @@ export const dynamic = 'force-dynamic';
 //       cancel : [작업 취소]     작업중 → 신규           rpc ft_wow_work_cancel (모바일 작업 기록도 지운다)
 //       unpack : [작업완료 취소]  작업완료 · 서류준비 → 작업중  rpc ft_wow_unpack
 //       split  : [박스 나누기]   작업완료한 박스를 같은 발주서의 새 박스와 둘로      로켓 서버에 요청 (./wowSplit.ts)
-//                + wow_box_id, box_size(새 박스 크기), products:[{ product_id, qty(화면이 본 요청 수량), move_qty }]
+//                + wow_box_id, box_dims(새 박스 치수 가로x세로x높이) 또는 box_size(비닐 = 극소),
+//                  products:[{ product_id, qty(화면이 본 요청 수량), move_qty }]
 //                두 박스 모두 작업완료로 남는다 (022_wow_box_split_picked.sql). 새 박스 번호는 로켓이 정한다
-//                → { new_box_no, box_size, moved_qty } · 로켓 응답을 못 받으면 502 (됐는지 화면을 새로 받아 확인)
+//                → { new_box_no, box_size, box_dims, moved_qty } · 로켓 응답을 못 받으면 502 (됐는지 화면을 새로 받아 확인)
 //                서류가 나왔거나 순서지정 · 출고준비된 박스는 거절. 담기 전 박스는 모바일에서 나눈다
 //     박스 여러 개 — + wow_box_ids (하나라도 안 맞으면 전부 거절)
 //       label_printed : [라벨출력] 기록                       박스 라벨을 뽑은 시각
@@ -64,6 +65,7 @@ interface BoxRow {
   arrival_date: string | null;
   box_size: string | null;
   packed_box_size: string | null;
+  packed_dims: string | null;
   order_box_total: number | null;
   box_info_id: string | null;
   label_path: string | null;
@@ -86,7 +88,7 @@ interface BoxRow {
 }
 
 const BOX_SELECT =
-  'id, order_number, box_no, center, arrival_date, box_size, packed_box_size, order_box_total, box_info_id, label_path, manifest_path, ' +
+  'id, order_number, box_no, center, arrival_date, box_size, packed_box_size, packed_dims, order_box_total, box_info_id, label_path, manifest_path, ' +
   'label_printed_at, work_started_at, work_started_by, picked_at, picked_by, ship_seq, ship_seq_at, ship_seq_by, ' +
   'attached_at, attached_by, packed_at, packed_by, bag_id, ready_at, ready_by';
 
@@ -248,6 +250,7 @@ export async function GET(request: NextRequest) {
         center: b?.center ?? null,
         arrival_date: b?.arrival_date ?? null,
         box_size: b?.packed_box_size ?? b?.box_size ?? null,
+        box_dims: b?.packed_dims ?? null,
         order_box_total: b?.order_box_total ?? null,
         label_printed_at: b?.label_printed_at ?? null,
         box_info_id: b?.box_info_id ?? null,
@@ -296,14 +299,14 @@ async function markLabelPrinted(ids: string[], operatorName: string) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { action, user_id, wow_box_id, wow_box_ids, bag, operator_name, box_size, products } = await request.json();
+    const { action, user_id, wow_box_id, wow_box_ids, bag, operator_name, box_size, box_dims, products } = await request.json();
 
     if (!operator_name) return fail('담당자를 선택해 주세요.');
 
     // ── [박스 나누기] — 로켓 서버에 요청한다 (rpc 가 아니다) ──
     if (action === 'split') {
       if (typeof wow_box_id !== 'string' || !wow_box_id) return fail('wow_box_id 가 필요합니다.');
-      return await splitPickedBox(wow_box_id, operator_name, box_size, products);
+      return await splitPickedBox(wow_box_id, operator_name, box_size, box_dims, products);
     }
 
     let rpc;

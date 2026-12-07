@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BOX_SIZE_PRESETS } from '../lib/boxSize';
 import './BoxCreateModal.css';
 
 // ============================================================
@@ -38,12 +39,8 @@ export const padBoxNo = (no: string): string => {
   return digits.length === 1 ? `0${digits}` : digits;
 };
 
-// ── 크기 프리셋 (export-product-v2 와 동일) — 쉽먼트 V2 박스 사이즈 수정(BoxSizeEditor)도 공유 ──
-export const SIZE_PRESETS = [
-  { label: '150', value: '60x50x40' },
-  { label: '145', value: '50x50x45' },
-  { label: '120', value: '50x40x30' },
-];
+// ── 크기 프리셋 (export-product-v2 와 동일) — 쉽먼트 V2 박스 사이즈 수정(BoxSizeEditor) · 와우출고 박스 크기도 공유 (lib/boxSize.ts) ──
+export const SIZE_PRESETS = BOX_SIZE_PRESETS;
 
 // ============================================================
 // Props / 응답 타입

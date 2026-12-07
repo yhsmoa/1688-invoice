@@ -135,7 +135,7 @@ const BoxList: React.FC<BoxListProps> = ({
             <span className="mwow-row-body">
               <span className="mwow-row-no">
                 {b.order_number}<span className="mwow-row-dash">-</span>{b.box_no}
-                {b.box_size && <span className="mwow-row-size">📦 {boxSizeName(b.box_size, t)}</span>}
+                {b.box_size && <span className="mwow-row-size">📦 {boxSizeName(b.box_size, t, b.box_dims)}</span>}
               </span>
               <span className="mwow-row-meta">
                 {b.center || '-'} · {formatMonthDay(b.arrival_date) || '-'}

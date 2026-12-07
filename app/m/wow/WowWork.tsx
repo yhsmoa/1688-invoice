@@ -167,10 +167,10 @@ export default function WowWork() {
   }, [notify]);
 
   // ── 카드 화면에서 박스 크기를 바꿈 — 연 박스와 목록의 같은 박스를 맞춰 고친다 ──
-  const applyBoxSize = useCallback((boxSize: string) => {
-    if (!openBox || openBox.box_size === boxSize) return;
-    patchBox(openBox.box_id, { box_size: boxSize });
-    setOpenBox({ ...openBox, box_size: boxSize });
+  const applyBoxSize = useCallback((boxSize: string, boxDims: string | null) => {
+    if (!openBox || (openBox.box_size === boxSize && openBox.box_dims === boxDims)) return;
+    patchBox(openBox.box_id, { box_size: boxSize, box_dims: boxDims });
+    setOpenBox({ ...openBox, box_size: boxSize, box_dims: boxDims });
   }, [openBox, patchBox]);
 
   // ============================================================

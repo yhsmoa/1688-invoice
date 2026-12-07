@@ -22,9 +22,10 @@ import { boxSizeName } from '../utils/boxSize';
 interface EndCardProps {
   cards: WowWorkCard[];
   summary: DeckSummary;
-  /** 발주번호-박스번호 · 담는 박스의 크기 (null = 크기 없음) */
+  /** 발주번호-박스번호 · 담는 박스의 크기 (등급 · 적어 둔 치수 — null = 없음) */
   boxLabel: string;
   boxSize: string | null;
+  boxDims: string | null;
   /** 저장 중 — 버튼을 잠근다 */
   busy: boolean;
   onChangeSize: () => void;
@@ -35,7 +36,7 @@ interface EndCardProps {
 }
 
 const EndCard: React.FC<EndCardProps> = ({
-  cards, summary, boxLabel, boxSize, busy, onChangeSize, onJump, onGoLeft, onComplete, onBackToList,
+  cards, summary, boxLabel, boxSize, boxDims, busy, onChangeSize, onJump, onGoLeft, onComplete, onBackToList,
 }) => {
   const { t } = useTranslation();
   const { total, taken, short, left, takenQty, shortQty } = summary;
@@ -73,7 +74,7 @@ const EndCard: React.FC<EndCardProps> = ({
         <div className="mwow-endbox">
           <div className="mwow-endbox-label">{t('mobile.wow.end.boxLabel')}</div>
           <button type="button" className="mwow-endbox-btn" disabled={busy} onClick={onChangeSize}>
-            <span><span aria-hidden="true">📦</span> {boxLabel} · {boxSizeName(boxSize, t)}</span>
+            <span><span aria-hidden="true">📦</span> {boxLabel} · {boxSizeName(boxSize, t, boxDims)}</span>
             <small>{t('mobile.wow.end.changeSize')} ▾</small>
           </button>
         </div>

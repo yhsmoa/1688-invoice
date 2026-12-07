@@ -3,7 +3,8 @@ import { supabase } from '../../../../../../lib/supabase';
 import { fail, serverError, toStorageError, fetchIn, fetchProductInfo, fetchLocationCodes } from '../../storageShared';
 import type { WowWorkBox, WowWorkCard, WowWorkDeck } from '../../../../../storage/types';
 import { wowStageOf } from '../../../../../storage/utils/wowStage';
-import { SPLIT_SIZE_MESSAGE, isSplitCard, isSplitSize, loadSplitBox, requestBoxSplit, splitRejected } from '../wowSplit';
+import { parseWowSizeChoice, WOW_SIZE_MESSAGE } from '../../../../../storage/utils/wowBoxSize';
+import { isSplitCard, loadSplitBox, requestBoxSplit, splitRejected } from '../wowSplit';
 import { buildWorkCards, workProgress, type WorkFind, type WorkLine, type WorkStockCell } from '../../../../../storage/utils/wowWork';
 
 export const dynamic = 'force-dynamic';
@@ -21,12 +22,14 @@ export const dynamic = 'force-dynamic';
 //                선반 카드에서 몫보다 적게 찾으면 모자란 몫만 다른 선반에 다시 잡힌다 → 표시한 뒤에는 카드를 다시 받는다
 //                보낸 plan_qty 가 저장된 몫과 다르면(그 사이 배정이 바뀜) 거절한다 → 새로고침
 //     memo     : 카드 메모                                   rpc ft_wow_find_memo + product_id, location_id, plan_qty, memo('' = 지움)
-//     size     : [박스 크기 변경]                             rpc ft_wow_box_size_set + box_size (WOW_BOX_SIZES 중 하나)
+//     size     : [박스 크기 변경]                             rpc ft_wow_box_size_set + box_dims(가로x세로x높이) 또는 box_size(비닐 = 극소)
+//                치수를 받으면 등급(극소 ~ 대2)은 서버가 정한다 (app/storage/utils/wowBoxSize.ts · 023_wow_box_dims.sql)
+//                → { prev, size, prev_dims, dims, changed, relabel(등급이 바뀜 = 박스 라벨을 다시 뽑아야 함) }
 //     complete : [작업완료]             작업중 → 작업완료      rpc ft_wow_pick_found (찾은 수량만큼 재고에서 빠진다.
 //                하나도 찾지 못한 박스도 작업완료할 수 있다 — 담은 것이 없는 박스로 끝난다)
 //     split    : [박스 나누기]          고른 카드를 같은 발주서의 새 박스로      로켓 서버에 요청 (lib/rocketWow.ts)
-//                + box_size(새 박스 크기), cards:[{ product_id, location_id, plan_qty, move_qty }]
-//                새 박스 번호는 로켓이 정한다 (한국 박스와 번호를 같이 쓴다) → { new_box_no, box_size, moved_qty }
+//                + box_dims 또는 box_size(새 박스 크기 — size 와 같다), cards:[{ product_id, location_id, plan_qty, move_qty }]
+//                새 박스 번호는 로켓이 정한다 (한국 박스와 번호를 같이 쓴다) → { new_box_no, box_size, box_dims, moved_qty }
 //                로켓 응답을 못 받으면 됐는지 알 수 없다 → 502 (화면이 카드를 새로 받아 확인한다)
 //   건수 (2026-11-24): ft_wow_boxes 62 · ft_wow_items 201 — 그래도 조회는 전부 range 루프
 //   오류 코드는 storageShared 문구로 409
@@ -44,6 +47,7 @@ interface BoxRow {
   arrival_date: string | null;
   box_size: string | null;
   packed_box_size: string | null;
+  packed_dims: string | null;
   work_started_at: string | null;
   work_started_by: string | null;
   picked_at: string | null;
@@ -51,7 +55,7 @@ interface BoxRow {
 }
 
 const BOX_SELECT =
-  'id, user_id, order_number, box_no, center, arrival_date, box_size, packed_box_size, work_started_at, work_started_by, picked_at, cancelled_at';
+  'id, user_id, order_number, box_no, center, arrival_date, box_size, packed_box_size, packed_dims, work_started_at, work_started_by, picked_at, cancelled_at';
 
 interface ItemRow { id: string; wow_box_id: string; product_id: string; qty: number }
 interface FindRow extends WorkFind { wow_box_id: string }
@@ -135,8 +139,9 @@ const toWorkBox = (b: BoxRow, cards: WowWorkCard[]): WowWorkBox => ({
   box_no: b.box_no,
   center: b.center,
   arrival_date: b.arrival_date,
-  // 작업자가 바꾼 크기가 있으면 그 값 (PC 화면 · 박스 라벨 · 택배엑셀과 같은 기준)
+  // 등급 — 작업자가 바꾼 크기가 있으면 그 값 (PC 화면 · 박스 라벨 · 택배엑셀과 같은 기준) · 치수 — 작업자가 적은 실제 상자
   box_size: b.packed_box_size ?? b.box_size,
+  box_dims: b.packed_dims,
   stage: wowStageOf({
     box_picked_at: b.picked_at, work_started_at: b.work_started_at,
     label_path: null, manifest_path: null, ship_seq: null, attached_at: null, ready_at: null, shipped: false,
@@ -189,9 +194,12 @@ const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number
 //   구매 DB 함수(ft_wow_box_split_commit)와 로켓이 잠금 안에서 확인한다 (어긋나면 거절 → 화면 새로고침)
 // ============================================================
 
-async function splitBox(boxId: string, operatorName: string, boxSize: unknown, cards: unknown): Promise<NextResponse> {
+async function splitBox(
+  boxId: string, operatorName: string, boxSize: unknown, boxDims: unknown, cards: unknown,
+): Promise<NextResponse> {
   // ── 입력 ──
-  if (!isSplitSize(boxSize)) return fail(SPLIT_SIZE_MESSAGE);
+  const choice = parseWowSizeChoice(boxSize, boxDims);
+  if (!choice) return fail(WOW_SIZE_MESSAGE);
   if (!Array.isArray(cards) || cards.length === 0 || !cards.every(isSplitCard)) {
     return fail('새 박스로 옮길 카드(cards)가 올바르지 않습니다.');
   }
@@ -202,16 +210,18 @@ async function splitBox(boxId: string, operatorName: string, boxSize: unknown, c
   if (box.cancelled_at) return splitRejected('WOW_BOX_CANCELLED');
   if (box.picked_at) return splitRejected('WOW_BOX_ALREADY_PICKED');
 
-  return requestBoxSplit(box, operatorName, boxSize, cards);
+  return requestBoxSplit(box, operatorName, choice, cards);
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const { action, box_id, operator_name, product_id, location_id, plan_qty, found_qty, memo, box_size, cards } = await request.json();
+    const {
+      action, box_id, operator_name, product_id, location_id, plan_qty, found_qty, memo, box_size, box_dims, cards,
+    } = await request.json();
 
     if (!operator_name) return fail('담당자를 선택해 주세요.');
     if (!isId(box_id)) return fail('box_id 가 필요합니다.');
-    if (action === 'split') return await splitBox(box_id, operator_name, box_size, cards);
+    if (action === 'split') return await splitBox(box_id, operator_name, box_size, box_dims, cards);
     const card = { p_wow_box_id: box_id, p_product_id: product_id, p_location_id: location_id ?? null, p_plan_qty: plan_qty };
 
     let rpc;
@@ -231,8 +241,11 @@ export async function POST(request: NextRequest) {
       }
       rpc = supabase.rpc('ft_wow_find_memo', { ...card, p_memo: memo, p_operator_name: operator_name });
     } else if (action === 'size') {
-      if (!isSplitSize(box_size)) return fail(SPLIT_SIZE_MESSAGE);
-      rpc = supabase.rpc('ft_wow_box_size_set', { p_wow_box_id: box_id, p_size: box_size, p_operator_name: operator_name });
+      const choice = parseWowSizeChoice(box_size, box_dims);
+      if (!choice) return fail(WOW_SIZE_MESSAGE);
+      rpc = supabase.rpc('ft_wow_box_size_set', {
+        p_wow_box_id: box_id, p_size: choice.size, p_operator_name: operator_name, p_dims: choice.dims,
+      });
     } else if (action === 'complete') {
       rpc = supabase.rpc('ft_wow_pick_found', { p_wow_box_id: box_id, p_operator_name: operator_name });
     } else {

@@ -157,8 +157,10 @@ export interface WowLine extends StorageProductInfo {
   center: string | null;
   /** 로켓 발주서의 입고예정일 'YYYY-MM-DD' (아직 받지 못했으면 null) */
   arrival_date: string | null;
-  /** 박스 크기 — 작업자가 모바일에서 바꿨으면 그 값, 아니면 로켓이 준 값 */
+  /** 박스 크기 등급(극소 ~ 대2) — 작업자가 모바일에서 바꿨으면 그 값, 아니면 로켓이 준 값 */
   box_size: string | null;
+  /** 작업자가 적은 실제 상자 치수 "가로x세로x높이" (비닐이거나 적지 않았으면 null) */
+  box_dims: string | null;
   /** 그 발주서의 박스 전체 수 (한국에서 보내는 박스 포함 — 박스 라벨 "n / 총") */
   order_box_total: number | null;
   /** 박스 라벨(발주번호-박스번호)을 뽑은 시각 (아직이면 null) */
@@ -249,7 +251,9 @@ export interface WowWorkBox {
   box_no: number;
   center: string | null;
   arrival_date: string | null;
+  /** 박스 크기 등급(극소 ~ 대2) · 작업자가 적은 실제 치수 "가로x세로x높이" (비닐이거나 적지 않았으면 null) */
   box_size: string | null;
+  box_dims: string | null;
   stage: WowStage;
   work_started_by: string | null;
   /** 카드 수 · 그중 꺼냈다고 표시한 위치 카드 · 부족으로 표시한 카드(위치 없는 카드) */
