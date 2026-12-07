@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadMarkingLabelPdf, todayYYMMDD } from '../../../lib/boxLabelPdf';
 import { useStorage } from '../hooks/StorageContext';
 import ProductCell from '../components/ProductCell';
 import WowPackModal, { type WowOpenBag, type WowPackTarget } from '../components/WowPackModal';
 import WowSeqModal from '../components/WowSeqModal';
+import WowSplitModal, { type WowSplitProduct } from '../components/WowSplitModal';
 import WowStageTabs from '../components/WowStageTabs';
 import WowTable, { type WowBox } from '../components/WowTable';
 import WowToolbar, { type WowDocKind, type WowTool } from '../components/WowToolbar';
@@ -26,6 +27,10 @@ import './Wow.css';
 //               — [라벨 설정] 의 '박스 라벨' 템플릿을 QZ Tray 로 바로 인쇄 (상품입고의 라벨 출력과 같은 방식)
 //     작업중    모바일(/m/wow)에서 박스 라벨을 찍음      카드마다 찾음 · 부족     [작업 취소] → 신규
 //     작업완료  모바일 [작업완료] (재고에서 빠짐)                                [작업완료 취소] → 작업중
+//               [박스 나누기] 체크한 박스 하나를 같은 발주서의 새 박스와 둘로 (상품 · 수량을 고른다) — 두 박스 모두 작업완료 그대로
+//               새 박스 번호는 로켓이 정한다. 나눈 뒤 두 박스가 체크된다 → [라벨출력] (022_wow_box_split_picked.sql)
+//               (박스 라벨에 수량 · 상품 종수가 찍힌다 — 기존 박스의 라벨도 다시 뽑아야 맞다)
+//               서류가 하나라도 나온 박스는 나눌 수 없다. 담기 전(작업중) 박스는 모바일에서 나눈다
 //     서류준비  작업완료 + 부착문서 · 동봉문서 도착       (로켓이 올리면 자동)
 //               [바로 출고준비] 이미 마킹번호가 있는 박스(옛 방식으로 담은 박스)는 순서지정 · 합포장 없이 출고준비로 보낸다
 //     순서지정  [순서지정] 박스 라벨을 실을 순서대로 스캔  그 순서로 [부착문서] [동봉문서] [택배엑셀]   [초기화] → 서류준비
@@ -55,6 +60,9 @@ const PULL_STAGES: readonly WowStage[] = ['seq', 'pack'];
 
 const boxLabel = (box: WowBox) => `${box.lines[0].order_number}-${box.lines[0].box_no}`;
 
+/** 방금 나눈 두 박스 — 새 박스(번호만 안다)가 목록에 보이면 기존 박스(from_id)와 함께 체크한다 */
+interface SplitNewBox { from_id: string; user_id: string; order_number: string; box_no: number }
+
 /** 파일 이름용 시각 'YYYYMMDDHHmm' (이 PC 시각) */
 const fileStamp = () => {
   const d = new Date();
@@ -81,6 +89,9 @@ const Wow: React.FC = () => {
   const { tab, wow, worker, ftUsers, userCodeOf, reloadAll } = useStorage();
   const [stage, setStage] = useState<WowStage>('new');
   const [modal, setModal] = useState<'seq' | 'pack' | null>(null);
+  /** [박스 나누기] 창을 연 박스 id ('' = 닫힘) · 방금 나눈 두 박스 (새 박스가 목록에 보일 때까지) */
+  const [splitId, setSplitId] = useState('');
+  const [splitNew, setSplitNew] = useState<SplitNewBox | null>(null);
   const [busyBox, setBusyBox] = useState('');
   const [busyTool, setBusyTool] = useState<WowTool | ''>('');
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -175,6 +186,7 @@ const Wow: React.FC = () => {
   const handleStage = useCallback((next: WowStage) => {
     setStage(next);
     setChecked(new Set());
+    setSplitNew(null);
   }, []);
 
   const handleToggleCheck = useCallback((id: string) => setChecked((prev) => toggled(prev, id)), []);
@@ -281,6 +293,50 @@ const Wow: React.FC = () => {
     await runTool('boxLabel', { action: 'label_printed', wow_box_ids: boxLabelTargets.map((b) => b.id) },
       { kind: 'ok', text: t('storage.wow.boxLabelDone', { count: printed }) });
   }, [worker, boxLabelTargets, ftUsers, runTool, fail, t]);
+
+  // ============================================================
+  // [박스 나누기] — 작업완료 탭. 체크한 박스 하나를 같은 발주서의 새 박스와 둘로 나눈다 (components/WowSplitModal.tsx)
+  //   누를 때 먼저 걸러 까닭을 알려 준다: 담당자 없음 · 박스를 하나만 체크하지 않음 · 서류가 나온 박스 · 상품이 1개뿐
+  //   요청이 끝나면(성공 · 실패 모두) 창을 닫는다 — 결과 문구는 표 위에 뜨고 목록은 새로 읽힌다
+  //   성공하면 기존 박스 · 새 박스를 체크해 둔다 ([라벨출력] 의 대상 = 체크한 박스. 두 박스 모두 라벨의 수량이 달라졌다)
+  // ============================================================
+  const splitBox = useMemo(() => stageBoxes.find((b) => b.id === splitId), [stageBoxes, splitId]);
+
+  const handleSplitOpen = useCallback(() => {
+    const refuse = (key: string) => setMessage({ kind: 'error', text: t(key) });
+    if (!worker) return refuse('storage.needWorker');
+    if (checkedBoxes.length !== 1) return refuse('storage.wow.splitPickOne');
+    const box = checkedBoxes[0];
+    if (box.lines[0].label_path || box.lines[0].manifest_path) return refuse('storage.wow.splitDocs');
+    if (box.lines.reduce((s, l) => s + l.qty, 0) < 2) return refuse('storage.wow.splitSingle');
+    setMessage(null);
+    setSplitId(box.id);
+  }, [worker, checkedBoxes, t]);
+
+  const handleSplitSave = useCallback(async (box: WowBox, boxSize: string, products: WowSplitProduct[]) => {
+    const { user_id, order_number } = box.lines[0];
+    await runTool('split', { action: 'split', wow_box_id: box.id, box_size: boxSize, products }, (json) => {
+      const newNo = Number(json.new_box_no);
+      setSplitNew({ from_id: box.id, user_id, order_number, box_no: newNo });
+      return {
+        kind: 'ok',
+        text: t('storage.wow.splitDone', { box: boxLabel(box), newBox: `${order_number}-${newNo}`, qty: Number(json.moved_qty) || 0 }),
+      };
+    });
+    setSplitId('');
+  }, [runTool, t]);
+
+  // ── 나눠서 생긴 새 박스가 목록에 보이면 기존 박스와 함께 체크한다 ──
+  useEffect(() => {
+    if (!splitNew) return;
+    const hit = boxes.find((b) => {
+      const head = b.lines[0];
+      return head.user_id === splitNew.user_id && head.order_number === splitNew.order_number && head.box_no === splitNew.box_no;
+    });
+    if (!hit) return;
+    setChecked(new Set([splitNew.from_id, hit.id]));
+    setSplitNew(null);
+  }, [splitNew, boxes]);
 
   // ============================================================
   // [순서지정] · [초기화] · [합포장] · [합포장 취소] · [출고준비완료]
@@ -434,6 +490,7 @@ const Wow: React.FC = () => {
           onToggleAll={handleToggleAll}
           onToggleExpandAll={handleToggleExpandAll}
           onBoxLabel={handleBoxLabel}
+          onSplitOpen={handleSplitOpen}
           onReadyDirect={handleReadyDirect}
           onSeqOpen={() => setModal('seq')}
           onSeqClear={handleSeqClear}
@@ -509,6 +566,9 @@ const Wow: React.FC = () => {
       )}
       {modal === 'pack' && (
         <WowPackModal candidates={packCandidates} openBags={openBags} onSave={handlePackSave} onClose={() => setModal(null)} />
+      )}
+      {splitBox && (
+        <WowSplitModal box={splitBox} onSave={(size, products) => handleSplitSave(splitBox, size, products)} onClose={() => setSplitId('')} />
       )}
     </section>
   );

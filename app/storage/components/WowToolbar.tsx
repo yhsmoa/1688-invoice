@@ -11,6 +11,8 @@ import type { WowStage } from '../types';
 //   오른쪽 — 단계마다 다르다. 대상 = 체크한 박스 (없으면 그 탭의 박스 전부 — 버튼 안의 숫자가 대상 수)
 //     출고 전 탭 [라벨출력]                박스 라벨(발주번호-박스번호).
 //               신규 탭은 체크가 없으면 아직 안 뽑은 박스만, 그 밖의 탭은 체크한 박스만 (다시 뽑는 용도)
+//     작업완료  [박스 나누기]              체크한 박스 하나를 두 박스로 — 상품 · 수량을 고르는 창을 연다 (WowSplitModal)
+//               대상 수를 보이지 않는다. 박스를 하나만 체크했는지 · 나눌 수 있는 박스인지는 부르는 쪽이 누를 때 알려 준다
 //     서류준비  [바로 출고준비]            이미 마킹번호가 있는 박스(옛 방식으로 담은 박스)만 — 순서지정 · 합포장 없이 출고준비로.
 //               그런 박스가 이 탭에 있을 때만 보인다
 //     순서지정  [초기화] [순서지정] [택배엑셀] [부착완료]   순서지정은 서류준비 박스를 스캔하는 창을 연다
@@ -26,7 +28,7 @@ import type { WowStage } from '../types';
 
 export type WowDocKind = 'label' | 'manifest';
 /** 처리 중인 버튼 (한 번에 하나만 — 나머지 버튼도 잠근다) */
-export type WowTool = WowDocKind | 'boxLabel' | 'readyDirect' | 'seq' | 'seqClear' | 'courier' | 'attach' | 'pack' | 'packClear' | 'ready' | 'marking' | 'drop';
+export type WowTool = WowDocKind | 'boxLabel' | 'split' | 'readyDirect' | 'seq' | 'seqClear' | 'courier' | 'attach' | 'pack' | 'packClear' | 'ready' | 'marking' | 'drop';
 
 export const WOW_DOC_KINDS: readonly WowDocKind[] = ['label', 'manifest'];
 
@@ -57,6 +59,7 @@ interface WowToolbarProps {
   onToggleAll: () => void;
   onToggleExpandAll: () => void;
   onBoxLabel: () => void;
+  onSplitOpen: () => void;
   onReadyDirect: () => void;
   onSeqOpen: () => void;
   onSeqClear: () => void;
@@ -72,7 +75,7 @@ interface WowToolbarProps {
 
 const WowToolbar: React.FC<WowToolbarProps> = ({
   stage, total, checkedCount, allExpanded, counts, busy,
-  onToggleAll, onToggleExpandAll, onBoxLabel, onReadyDirect, onSeqOpen, onSeqClear, onCourier, onAttach, onPackOpen, onPackClear, onReady, onMarking, onDocs, onDrop,
+  onToggleAll, onToggleExpandAll, onBoxLabel, onSplitOpen, onReadyDirect, onSeqOpen, onSeqClear, onCourier, onAttach, onPackOpen, onPackClear, onReady, onMarking, onDocs, onDrop,
 }) => {
   const { t } = useTranslation();
   const allRef = useRef<HTMLInputElement>(null);
@@ -113,6 +116,8 @@ const WowToolbar: React.FC<WowToolbarProps> = ({
       <div className="wow-toolbar-group">
         {beforeShip && button('boxLabel', t('storage.wow.boxLabel'), counts.boxLabel, onBoxLabel,
           { primary: stage === 'new', hint: t(stage === 'new' ? 'storage.wow.boxLabelHint' : 'storage.wow.boxLabelAgainHint') })}
+
+        {stage === 'done' && button('split', t('storage.wow.splitSet'), null, onSplitOpen, { hint: t('storage.wow.splitSetHint') })}
 
         {stage === 'docs' && counts.readyDirect !== null && button('readyDirect', t('storage.wow.readyDirect'), counts.readyDirect, onReadyDirect,
           { primary: true, hint: t('storage.wow.readyDirectHint') })}

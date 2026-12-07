@@ -3,11 +3,12 @@ import { supabase } from '../../../../../lib/supabase';
 import { fail, serverError, toStorageError, fetchAll, fetchIn, userFilter, fetchProductInfo, fetchLocationCodes } from '../storageShared';
 import type { WowAlloc, WowLine } from '../../../../storage/types';
 import { WOW_SHIPPED_VISIBLE_DAYS, wowStageOf } from '../../../../storage/utils/wowStage';
+import { splitPickedBox } from './wowSplit';
 
 export const dynamic = 'force-dynamic';
 
 // ============================================================
-// /api/ft/storage/wow — 와우출고 (supabase/storage/005 ~ 012 · 021)
+// /api/ft/storage/wow — 와우출고 (supabase/storage/005 ~ 012 · 021 · 022)
 //
 //   GET [?user_id=] : 출고 전 줄 전부 + 출고한 지 WOW_SHIPPED_VISIBLE_DAYS 일 안 된 박스의 줄
 //     · 발주취소된 박스는 줄이 없어 목록에 나오지 않는다 (박스 행은 로켓이 그 박스를 뺄 때까지만 남는다)
@@ -21,6 +22,11 @@ export const dynamic = 'force-dynamic';
 //     박스 하나 — + user_id, wow_box_id
 //       cancel : [작업 취소]     작업중 → 신규           rpc ft_wow_work_cancel (모바일 작업 기록도 지운다)
 //       unpack : [작업완료 취소]  작업완료 · 서류준비 → 작업중  rpc ft_wow_unpack
+//       split  : [박스 나누기]   작업완료한 박스를 같은 발주서의 새 박스와 둘로      로켓 서버에 요청 (./wowSplit.ts)
+//                + wow_box_id, box_size(새 박스 크기), products:[{ product_id, qty(화면이 본 요청 수량), move_qty }]
+//                두 박스 모두 작업완료로 남는다 (022_wow_box_split_picked.sql). 새 박스 번호는 로켓이 정한다
+//                → { new_box_no, box_size, moved_qty } · 로켓 응답을 못 받으면 502 (됐는지 화면을 새로 받아 확인)
+//                서류가 나왔거나 순서지정 · 출고준비된 박스는 거절. 담기 전 박스는 모바일에서 나눈다
 //     박스 여러 개 — + wow_box_ids (하나라도 안 맞으면 전부 거절)
 //       label_printed : [라벨출력] 기록                       박스 라벨을 뽑은 시각
 //       seq        : [순서지정] 저장   서류준비 → 순서지정     rpc ft_wow_seq_set (보낸 순서 = 실을 순서, 저장 = 전체 교체)
@@ -290,9 +296,15 @@ async function markLabelPrinted(ids: string[], operatorName: string) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { action, user_id, wow_box_id, wow_box_ids, bag, operator_name } = await request.json();
+    const { action, user_id, wow_box_id, wow_box_ids, bag, operator_name, box_size, products } = await request.json();
 
     if (!operator_name) return fail('담당자를 선택해 주세요.');
+
+    // ── [박스 나누기] — 로켓 서버에 요청한다 (rpc 가 아니다) ──
+    if (action === 'split') {
+      if (typeof wow_box_id !== 'string' || !wow_box_id) return fail('wow_box_id 가 필요합니다.');
+      return await splitPickedBox(wow_box_id, operator_name, box_size, products);
+    }
 
     let rpc;
     if (isBulk(action)) {
@@ -330,7 +342,7 @@ export async function POST(request: NextRequest) {
       rpc = supabase.rpc(action === 'cancel' ? 'ft_wow_work_cancel' : 'ft_wow_unpack',
         { p_user_id: user_id, p_wow_box_id: wow_box_id, p_operator_name: operator_name });
     } else {
-      return fail(`action 은 cancel · unpack · ${BULK_ACTIONS.join(' · ')} 중 하나입니다.`);
+      return fail(`action 은 cancel · unpack · split · ${BULK_ACTIONS.join(' · ')} 중 하나입니다.`);
     }
 
     const { data, error } = await rpc;

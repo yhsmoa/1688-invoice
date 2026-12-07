@@ -854,6 +854,118 @@
 }
 
 /* ============================================================
+   [박스 나누기] 창 (storage-modal 안) — 상품별 "새 박스로 보낼 수량"
+   ============================================================ */
+.wow-split-list {
+  max-height: 46vh;
+  margin-top: 10px;
+  border: 1px solid #e3e6eb;
+  border-radius: 10px;
+  overflow-y: auto;
+}
+
+.wow-split-lines th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fbfbfc;
+}
+
+.wow-split-lines th,
+.wow-split-lines td {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.wow-split-lines .col-move {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* 보낼 수량을 적은 줄 */
+.wow-split-lines tr.is-on td {
+  background: #f6f7f9;
+}
+
+/* ── 새박스 수량: 입력 [전부] ── */
+.wow-split-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wow-split-all {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wow-split-all:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.wow-split-all:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.wow-split-input {
+  width: 56px;
+  height: 32px;
+  padding: 0 6px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 요약: 이 박스에 남음 → 새 박스 ── */
+.wow-split-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid #e3e6eb;
+  border-radius: 10px;
+  background: #fbfbfc;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wow-split-summary strong {
+  margin-left: 6px;
+  color: #111827;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wow-split-arrow {
+  color: #9ca3af;
+}
+
+.wow-split-note {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 나눌 수 없는 까닭 — 버튼 왼쪽 */
+.wow-split-problem {
+  margin-right: auto;
+  align-self: center;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+/* ============================================================
    좁은 화면 — 상품 표는 카드 안에서 가로 스크롤
    ============================================================ */
 @media (max-width: 900px) {
