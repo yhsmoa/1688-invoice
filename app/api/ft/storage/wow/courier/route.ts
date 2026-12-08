@@ -16,6 +16,7 @@ export const dynamic = 'force-dynamic';
 //       로켓의 읽기(parseCjRef)는 8자리 이상 숫자(발주번호) 뒤의 박스번호만 보므로 앞에 붙여도 그대로 읽힌다.
 //       검은 동그라미 안의 숫자 글자(❶ …)는 20 까지만 있고 택배사 인쇄에서 깨질 수 있어, 어디서나 찍히는 ● + 숫자로 쓴다
 //     수량 = 그 박스에 담은 수량 (담기 전이면 요청 수량)
+//   주문번호 = "발주번호-박스번호"   예) 149191281-2
 //   센터 연락처 · 주소 · 총 박스 수는 로켓이 박스에 채워 둔다 (supabase/storage/009_wow_courier.sql)
 //     — 아직 받지 못한 박스가 하나라도 있으면 빈 칸으로 내보내지 않고 409 로 알린다
 // ============================================================
@@ -56,6 +57,7 @@ const toExcelRow = ({ box, qty }: CourierRow): CourierExcelRow => ({
   address: box.center_address ?? '',
   itemName:
     `${seqMark(box.ship_seq)}[${box.packed_box_size ?? box.box_size ?? ''}] ${box.center ?? ''} - ${box.order_number} - ${box.box_no}번 (총 ${box.order_box_total}박스) - ${qty}개`,
+  orderNo: `${box.order_number}-${box.box_no}`,
 });
 
 export async function POST(request: NextRequest) {

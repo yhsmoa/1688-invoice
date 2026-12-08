@@ -5,7 +5,8 @@ import { formatPhone } from './storageShared';
 // ============================================================
 // 택배 접수 엑셀 — 양식 한 곳 (박스 하나 = 한 행)
 //
-//   열: 받는사람 · 전화번호1 · 우편번호(빈 칸) · 주소 · 수량(A타입)(= 1) · 상품명1
+//   열: 받는사람 · 전화번호1 · 우편번호(빈 칸) · 주소 · 수량(A타입)(= 1) · 상품명1 · 주문번호
+//   주문번호 = 택배사 접수 양식의 G열. 와우출고는 "발주번호-박스번호", 넣지 않는 쪽은 빈 칸
 //   머리글은 가운데, 박스 행은 맑은 고딕 11 · 왼쪽 · 테두리 · 글자는 텍스트 서식
 //   전화번호는 여기서 하이픈을 넣는다 (formatPhone — 대표번호 등 그 밖의 형식은 받은 그대로)
 //
@@ -22,6 +23,8 @@ export interface CourierExcelRow {
   address: string;
   /** 상품명1 — 운송장에 찍히는 글 */
   itemName: string;
+  /** 주문번호 (G열) — 없으면 빈 칸 */
+  orderNo?: string;
 }
 
 /** 엑셀 열 — [머리글, 너비, 행 → 값] */
@@ -32,6 +35,7 @@ const COLUMNS: readonly [string, number, (row: CourierExcelRow) => string | numb
   ['주소', 52, (row) => row.address],
   ['수량(A타입)', 12, () => 1],
   ['상품명1', 47, (row) => row.itemName],
+  ['주문번호', 16, (row) => row.orderNo ?? ''],
 ];
 
 const THIN = { style: 'thin', color: { argb: 'FF000000' } } as const;
