@@ -12,6 +12,7 @@ import {
   ROLE_OPTIONS,
   LEGACY_ROLE_LABEL_KEYS,
   STATUS_OPTIONS,
+  PAY_CYCLE_OPTIONS,
   type EditableFields,
 } from '../utils/employeeFields';
 
@@ -20,6 +21,7 @@ import {
 //   직책: 드롭박스 (매니저 / 검수 / 포장 / 단기 아르바이트)
 //     선택지에 없는 기존 값(예: '기업')은 현재 값으로만 표시 — 저장해도 그대로 유지된다
 //   은행명: 입력형 + 드롭박스 (utils/bankNames.ts) — 목록 외 값도 직접 입력 가능
+//   급여 주기: 드롭박스 (월급 / 주급) — 빈 값 없음 (기본 월급). 급여장부 [월급엑셀] 은 월급만 뽑는다
 // ============================================================
 interface EmployeeFormFieldsProps {
   form: EditableFields;
@@ -92,6 +94,20 @@ const EmployeeFormFields: React.FC<EmployeeFormFieldsProps> = ({ form, onChange,
           <option value="">{t('hr.employees.select')}</option>
           {STATUS_OPTIONS.map((s) => (
             <option key={s} value={s}>{t(`hr.employees.statuses.${s}`)}</option>
+          ))}
+        </select>
+      );
+    }
+
+    if (field === 'pay_cycle') {
+      return (
+        <select
+          className="em-form-input"
+          value={form.pay_cycle}
+          onChange={(e) => onChange('pay_cycle', e.target.value)}
+        >
+          {PAY_CYCLE_OPTIONS.map((c) => (
+            <option key={c} value={c}>{t(`hr.employees.payCycles.${c}`)}</option>
           ))}
         </select>
       );

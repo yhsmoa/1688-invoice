@@ -1378,6 +1378,7 @@
         "address": "地址",
         "wechat": "微信号",
         "hourly_wage": "时薪",
+        "pay_cycle": "发薪周期",
         "status": "状态",
         "hire_date": "入职日期",
         "resigned_date": "离职日期",
@@ -1398,6 +1399,10 @@
       "statuses": {
         "WORKING": "在职",
         "RESIGNED": "离职"
+      },
+      "payCycles": {
+        "MONTHLY": "月薪",
+        "WEEKLY": "周薪"
       },
       "access": {
         "yes": "✅ 有",

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabase';
 import { EMPLOYEE_IMAGE_COLUMN_NAMES } from '../../../../../lib/hrEmployeeImages';
+import { isPayCycle } from '../../../../../lib/payCycle';
 
 // ============================================================
 // PUT /api/hr/employees/[id]
 // 직원 정보 수정
 // access_authorization, id, created_at, code는 수정 불가
+// pay_cycle(급여 주기)을 보내면 MONTHLY / WEEKLY 만 받는다 (비울 수 없는 칼럼)
 // ============================================================
 export async function PUT(
   request: NextRequest,
@@ -32,6 +34,14 @@ export async function PUT(
     // 빈 문자열("")을 전부 null로 변환 (PostgreSQL date/number 등 타입 호환)
     for (const key of Object.keys(updateFields)) {
       if (updateFields[key] === '') updateFields[key] = null;
+    }
+
+    // 급여 주기 — 보낸 경우에만 검사 (안 보내면 기존 값 유지)
+    if ('pay_cycle' in updateFields && !isPayCycle(updateFields.pay_cycle)) {
+      return NextResponse.json(
+        { success: false, error: '급여 주기 값이 올바르지 않습니다. (MONTHLY / WEEKLY)' },
+        { status: 400 }
+      );
     }
 
     const { data, error } = await supabase

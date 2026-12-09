@@ -1383,6 +1383,7 @@
         "address": "주소",
         "wechat": "위챗 ID",
         "hourly_wage": "시급",
+        "pay_cycle": "급여 주기",
         "status": "상태",
         "hire_date": "입사일",
         "resigned_date": "퇴사일",
@@ -1403,6 +1404,10 @@
       "statuses": {
         "WORKING": "WORKING",
         "RESIGNED": "RESIGNED"
+      },
+      "payCycles": {
+        "MONTHLY": "월급",
+        "WEEKLY": "주급"
       },
       "access": {
         "yes": "✅ 있음",

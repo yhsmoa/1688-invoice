@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
 import { EMPLOYEE_IMAGE_COLUMN_NAMES } from '../../../../lib/hrEmployeeImages';
+import { isPayCycle } from '../../../../lib/payCycle';
 
 // 요청 정보를 쓰지 않는 GET 은 Next.js 가 빌드 시점에 정적 캐시하므로,
 // 배포 이후 추가된 데이터가 재배포 전까지 반영되지 않는다 → 매 요청 조회로 고정.
@@ -38,6 +39,7 @@ export async function GET() {
 // POST /api/hr/employees
 // 신규 직원 추가
 // access_authorization은 항상 false로 고정 (변경 불가)
+// pay_cycle(급여 주기)은 MONTHLY / WEEKLY 만 — 비어 있으면 DB 기본값(MONTHLY)
 // ============================================================
 export async function POST(request: NextRequest) {
   try {
@@ -52,6 +54,17 @@ export async function POST(request: NextRequest) {
     // 빈 문자열("")을 전부 null로 변환 (PostgreSQL date/number 등 타입 호환)
     for (const key of Object.keys(rest)) {
       if (rest[key] === '') rest[key] = null;
+    }
+
+    // 급여 주기 — 비어 있으면 칼럼을 빼서 DB 기본값을 쓰고, 값이 있으면 허용 값인지 확인
+    //   (NOT NULL 칼럼이라 null 을 그대로 넣으면 기본값이 아니라 오류가 난다)
+    if (rest.pay_cycle == null) {
+      delete rest.pay_cycle;
+    } else if (!isPayCycle(rest.pay_cycle)) {
+      return NextResponse.json(
+        { success: false, error: '급여 주기 값이 올바르지 않습니다. (MONTHLY / WEEKLY)' },
+        { status: 400 }
+      );
     }
 
     // identification 뒤 8자리를 code로 자동 생성 (X → 1 변환 포함)

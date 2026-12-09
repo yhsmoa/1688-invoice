@@ -191,7 +191,8 @@ const Payroll: React.FC = () => {
   // ============================================================
   // ④-1 엑셀 다운로드 / 부분엑셀(시간 셀 선택)
   //   · [엑셀]     : GET  — 해당 월 전체 (부분엑셀 모드면 POST — 선택한 출근기록만)
-  //   · [월급엑셀] : GET scope=unpaid — 지급완료된 시간을 뺀 나머지
+  //   · [월급엑셀] : GET scope=unpaid — 월급 대상자의, 지급완료된 시간을 뺀 나머지
+  //                  (급여 주기가 주급인 직원은 빠진다 — 직원관리에서 정한다)
   //   전체 · 월급 엑셀은 한 달 단위 — 3개월 보기에서는 선택분 엑셀만 만든다
   // ============================================================
   const [isExporting, setIsExporting] = useState(false);
@@ -242,7 +243,7 @@ const Payroll: React.FC = () => {
   /**
    * 엑셀 다운로드
    *   kind 'sheet'  : [엑셀] — 부분엑셀 모드면 선택분(보고 있는 기간 안에서), 아니면 해당 월 전체
-   *   kind 'unpaid' : [월급엑셀] — 지급완료된 시간을 뺀 나머지
+   *   kind 'unpaid' : [월급엑셀] — 월급 대상자의, 지급완료된 시간을 뺀 나머지
    */
   const handleExcelExport = async (kind: 'sheet' | 'unpaid') => {
     if (isExporting) return;
@@ -859,7 +860,7 @@ const Payroll: React.FC = () => {
                       className="pr-monthly-btn"
                       onClick={() => handleExcelExport('unpaid')}
                       disabled={isExporting}
-                      title="지급완료된 시간을 뺀 나머지로 급여 엑셀"
+                      title="월급 대상자만 · 지급완료된 시간을 뺀 나머지로 급여 엑셀 (주급 대상자 제외)"
                     >
                       월급엑셀
                     </button>
@@ -1253,7 +1254,8 @@ const Payroll: React.FC = () => {
                     <tbody>
                       {employees.map((emp) => {
                         const totalMinutes = employeeTotals.get(emp.id) ?? 0;
-                        // 지급완료 = 지급 시점 시급(스냅샷) 기준 / 미지급 = 남은 시간 × 현재 시급 ([월급엑셀] 과 같은 값)
+                        // 지급완료 = 지급 시점 시급(스냅샷) 기준 / 미지급 = 남은 시간 × 현재 시급
+                        //   (월급 대상자는 [월급엑셀] 과 같은 값 — 주급 대상자는 [월급엑셀] 에 나오지 않는다)
                         const paid          = paidTotals.get(emp.id);
                         const unpaidMinutes = Math.max(0, totalMinutes - (paid?.minutes ?? 0));
                         const unpaidAmount  = calcSalary(emp.hourly_wage, unpaidMinutes);

@@ -17,12 +17,16 @@ import {
   type PayrollPeriod,
 } from '../../../../../lib/payrollPeriod';
 import { supabase } from '../../../../../lib/supabase';
+import type { PayCycle } from '../../../../../lib/payCycle';
 
 // ============================================================
 // 급여장부 엑셀 다운로드 — [정리] 패널과 동일한 데이터
 //
 //   GET  ?year=YYYY&month=MM               → 해당 월 전체 ([엑셀])
-//   GET  ?year=YYYY&month=MM&scope=unpaid  → 지급완료된 시간을 뺀 나머지 ([월급엑셀])
+//   GET  ?year=YYYY&month=MM&scope=unpaid  → 월급 대상자의, 지급완료된 시간을 뺀 나머지 ([월급엑셀])
+//                                            급여 주기가 주급인 직원은 넣지 않는다 (lib/payCycle)
+//                                            — 주급은 [부분엑셀] + [급여지급완료] 로 주마다 지급하므로
+//                                              아직 지급 표시 안 한 한 주가 월급에 섞여 두 번 나가지 않게
 //   POST { year, month, months?, recordIds[] } → 선택한 출근기록만 ([부분엑셀])
 //                                            이미 지급완료된 시간이 섞이면 거부 (이중 지급 방지)
 //                                            months(1·3, 생략 = 1) — 급여장부가 보고 있는 기간.
@@ -79,6 +83,9 @@ const HEADERS = [
   'Estimated Salary', 'Expense', 'Total Amount', 'Bank', 'Account No', 'ID No', 'TAX',
 ];
 
+// [월급엑셀] 대상 급여 주기
+const MONTHLY_PAY_CYCLE: PayCycle = 'MONTHLY';
+
 // 입력 열(주황): G=Expense(7), L=TAX(12)
 const INPUT_COLS = new Set([7, 12]);
 
@@ -112,7 +119,7 @@ type ExcelKind = 'full' | 'partial' | 'unpaid';
 const KIND_LABEL: Record<ExcelKind, { sheet: string; file: string }> = {
   full:    { sheet: '급여',                file: '급여' },
   partial: { sheet: '급여 (부분)',         file: '급여_부분' },
-  unpaid:  { sheet: '월급 (지급분 제외)', file: '월급' },
+  unpaid:  { sheet: '월급 (지급분 제외)', file: '월급' },   // 월급 대상자만
 };
 
 // ============================================================
@@ -219,7 +226,7 @@ async function buildExcelResponse(
 }
 
 // ============================================================
-// GET — 해당 월 전체 급여 엑셀 / scope=unpaid 면 지급완료된 시간을 뺀 월급 엑셀
+// GET — 해당 월 전체 급여 엑셀 / scope=unpaid 면 월급 대상자의 지급 안 된 시간만 (월급 엑셀)
 // ============================================================
 export async function GET(request: NextRequest) {
   try {
@@ -258,18 +265,31 @@ export async function GET(request: NextRequest) {
       return await buildExcelResponse(period, monthData.employees, monthData.minutesByEmployee, 'full');
     }
 
-    // ── [월급엑셀]: 지급완료된 출근기록을 빼고 남은 시간만 계산 ──
+    // ── [월급엑셀]: 월급 대상자만 · 지급완료된 출근기록을 빼고 남은 시간만 계산 ──
+    //   주급 대상자의 시간은 지급 여부와 상관없이 넣지 않는다
+    const monthlyEmployeeIds = new Set(
+      monthData.employees.filter((e) => e.pay_cycle === MONTHLY_PAY_CYCLE).map((e) => e.id)
+    );
+    if (monthlyEmployeeIds.size === 0) {
+      return NextResponse.json(
+        { success: false, error: '해당 월에 근무한 월급 대상자가 없습니다. (직원관리의 급여 주기 확인)' },
+        { status: 404 }
+      );
+    }
+
     const paidIds = new Set(
       (await fetchPaidItems(monthData.startDate, monthData.endDate)).map((p) => p.record_id)
     );
     const unpaid = filterPayrollByRecords(
       monthData,
-      monthData.records.filter((r) => !paidIds.has(r.id)).map((r) => r.id)
+      monthData.records
+        .filter((r) => monthlyEmployeeIds.has(r.employee_id) && !paidIds.has(r.id))
+        .map((r) => r.id)
     );
 
     if (unpaid.records.length === 0) {
       return NextResponse.json(
-        { success: false, error: '지급하지 않은 근무 기록이 없습니다. (모두 지급완료)' },
+        { success: false, error: '월급 대상자의 지급하지 않은 근무 기록이 없습니다. (모두 지급완료)' },
         { status: 404 }
       );
     }

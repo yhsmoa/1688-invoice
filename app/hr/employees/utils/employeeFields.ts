@@ -1,6 +1,7 @@
 // ============================================================
 // 직원관리 — 타입 · 필드 정의 · 선택지
 // ============================================================
+import { DEFAULT_PAY_CYCLE, isPayCycle, type PayCycle } from '../../../../lib/payCycle';
 
 // ── 직원 행 (invoiceManager_employees) ──
 export interface Employee {
@@ -14,6 +15,8 @@ export interface Employee {
   address: string | null;
   wechat: string | null;
   hourly_wage: number | null;
+  /** 급여 주기 — MONTHLY(월급) / WEEKLY(주급). 급여장부 [월급엑셀] 은 월급만 (lib/payCycle) */
+  pay_cycle: PayCycle;
   status: string | null;
   hire_date: string | null;
   resigned_date: string | null;
@@ -44,6 +47,7 @@ export const EMPTY_FORM: EditableFields = {
   address: '',
   wechat: '',
   hourly_wage: null,
+  pay_cycle: DEFAULT_PAY_CYCLE,
   status: '',
   hire_date: '',
   resigned_date: '',
@@ -63,6 +67,7 @@ export const toEditableFields = (e: Employee): EditableFields => ({
   address: e.address || '',
   wechat: e.wechat || '',
   hourly_wage: e.hourly_wage,
+  pay_cycle: isPayCycle(e.pay_cycle) ? e.pay_cycle : DEFAULT_PAY_CYCLE,
   status: e.status || '',
   hire_date: e.hire_date || '',
   resigned_date: e.resigned_date || '',
@@ -80,19 +85,27 @@ export const toEditableFields = (e: Employee): EditableFields => ({
 export const DETAIL_FIELDS: (keyof Employee)[] = [
   'name', 'name_kr', 'role', 'status',
   'birth_date', 'phone', 'wechat', 'address',
-  'identification', 'hourly_wage',
+  'identification', 'hourly_wage', 'pay_cycle',
   'hire_date', 'resigned_date',
   'bank_name', 'bank_no',
   'note', 'access_authorization', 'created_at',
 ];
 
-/** 추가·수정 입력 순서 (access_authorization, code, id, created_at 제외) */
+/**
+ * 추가·수정 입력 순서 (access_authorization, code, id, created_at 제외)
+ *   2열 그리드 — 한 줄에 두 칸씩, address · note 는 한 줄 전체 (WIDE_FIELDS)
+ *   시급과 급여 주기를 한 줄에 둔다
+ */
 export const EDIT_FIELDS: (keyof EditableFields)[] = [
-  'name', 'name_kr', 'role', 'status',
-  'birth_date', 'phone', 'wechat', 'address',
-  'identification', 'hourly_wage',
+  'name', 'name_kr',
+  'role', 'status',
+  'birth_date', 'phone',
+  'wechat', 'identification',
+  'address',
+  'hourly_wage', 'pay_cycle',
   'hire_date', 'resigned_date',
-  'bank_name', 'bank_no', 'note',
+  'bank_name', 'bank_no',
+  'note',
 ];
 
 export const DATE_FIELDS = new Set<string>(['birth_date', 'hire_date', 'resigned_date']);
@@ -118,6 +131,9 @@ export const LEGACY_ROLE_LABEL_KEYS: Record<string, string> = {
 };
 
 export const STATUS_OPTIONS = ['WORKING', 'RESIGNED'] as const;
+
+/** 급여 주기 선택지 — 값·기본값은 lib/payCycle (서버 검증과 공용), 표시는 i18n hr.employees.payCycles.<값> */
+export { PAY_CYCLES as PAY_CYCLE_OPTIONS } from '../../../../lib/payCycle';
 
 // ============================================================
 // 목록 정렬 — 상태(WORKING→RESIGNED) → 직책 → 입사일(오름차순)

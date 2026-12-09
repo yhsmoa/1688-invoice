@@ -137,6 +137,7 @@ const EmployeeDetailSlide: React.FC<EmployeeDetailSlideProps> = ({ employee, onC
     }
     if (key === 'hourly_wage') return t('hr.employees.wage', { value: Number(value).toLocaleString() });
     if (key === 'status') return t(`hr.employees.statuses.${value}`, { defaultValue: String(value) });
+    if (key === 'pay_cycle') return t(`hr.employees.payCycles.${value}`, { defaultValue: String(value) });
     if (key === 'role') {
       const opt = ROLE_OPTIONS.find((o) => o.value === value);
       const labelKey = opt?.labelKey ?? LEGACY_ROLE_LABEL_KEYS[String(value)];

@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { buildPayrollPeriod } from './payrollPeriod';
+import type { PayCycle } from './payCycle';
 
 // ============================================================
 // payrollCalc — 급여 계산 (서버 전용)
@@ -33,6 +34,8 @@ export interface PayrollEmployee {
   bank_no: string | null;
   /** 생일 YYYY-MM-DD — 급여장부 헤더 생일 주간 표시용 (엑셀에는 넣지 않음) */
   birth_date: string | null;
+  /** 급여 주기 — [월급엑셀] 은 MONTHLY 만 뽑는다 (lib/payCycle) */
+  pay_cycle: PayCycle;
 }
 
 /** 날짜 범위의 급여 데이터 */
@@ -107,7 +110,7 @@ export async function fetchPayrollRange(startDate: string, endDate: string): Pro
   if (employeeIds.length > 0) {
     const { data, error } = await supabase
       .from('invoiceManager_employees')
-      .select('id, name, name_kr, role, hourly_wage, bank_name, bank_no, birth_date')
+      .select('id, name, name_kr, role, hourly_wage, bank_name, bank_no, birth_date, pay_cycle')
       .in('id', employeeIds)
       .order('name');
     if (error) throw error;
