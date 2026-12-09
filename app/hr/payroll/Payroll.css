@@ -175,6 +175,39 @@
   letter-spacing: -0.3px;
 }
 
+/* ── 조회 기간 전환 [1개월 | 3개월] — 고른 쪽만 검게 ── */
+.pr-span-toggle {
+  display: inline-flex;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.pr-span-btn {
+  padding: 5px 12px;
+  background: #ffffff;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: #71717a;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.pr-span-btn + .pr-span-btn {
+  border-left: 1px solid #e4e4e7;
+}
+
+.pr-span-btn:hover:not(.is-active) {
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+.pr-span-btn.is-active {
+  background: #18181b;
+  color: #ffffff;
+}
+
 /* ── [정리] + [엑셀] 버튼 컨테이너 ── */
 .pr-nav-actions {
   display: flex;
@@ -358,7 +391,7 @@
    시간표 테이블
    - table-layout: auto + width: max-content → 시간이 잘리지 않고 전부 보인다
      직원이 많아 화면보다 넓어지면 래퍼에서 좌우 스크롤 (min-width 100% 로 적을 땐 꽉 채움)
-   - 날짜 열: 36px 고정 / h 열: 52px / 시간 열: 내용 폭
+   - 날짜 열: 36px 고정 (3개월 보기는 "월/일" 표기라 48px) / h 열: 52px / 시간 열: 내용 폭
    - 행 padding 최소화 → 31일 + 합계 한 화면에 표시
    ============================================================ */
 .pr-table {
@@ -368,6 +401,17 @@
   border-collapse: separate;
   border-spacing: 0;
   font-size: 12px;
+}
+
+/* 날짜 열 폭 — 한 달 보기: 일(1~31) / 3개월 보기(.pr-table-range): 월/일(12/31) */
+.pr-col-date {
+  width: 36px;
+}
+
+.pr-table-range .pr-col-date,
+.pr-table-range .pr-th-date,
+.pr-table-range .pr-td-date {
+  width: 48px;
 }
 
 /* 헤더 sticky */
@@ -561,6 +605,11 @@
 .pr-table .pr-row-weekend:hover td             { background: #fef2f2; }
 .pr-row-weekend .pr-td-date                    { background: #fdf8f8; }
 .pr-table .pr-row-weekend:hover .pr-td-date    { background: #fef2f2; }
+
+/* 3개월 보기 — 달이 바뀌는 첫 날 위에 굵은 선 (달 경계) */
+.pr-row-month-start td {
+  border-top: 2px solid #a1a1aa;
+}
 
 /* 시간대 셀 */
 .pr-td-range {

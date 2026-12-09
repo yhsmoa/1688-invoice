@@ -1,12 +1,15 @@
 import { supabase } from './supabase';
+import { buildPayrollPeriod } from './payrollPeriod';
 
 // ============================================================
-// payrollCalc — 월 급여 계산 (서버 전용)
+// payrollCalc — 급여 계산 (서버 전용)
 //
 //   급여장부(/api/hr/payroll) · 급여 엑셀(/api/hr/payroll/export-excel) ·
 //   무역계좌 급여 반영(/api/trade-account/payroll/*) 이 같은 계산을 쓴다.
 //   규칙이 바뀌면 여기 한 곳만 바꾼다.
 //
+//   · 조회 단위는 날짜 범위 (fetchPayrollRange) — 한 달(fetchPayrollMonth)은 그 범위의 한 경우
+//     기간(1개월 · 3개월)은 lib/payrollPeriod 가 정한다
 //   · 출근기록: invoiceManager_emplyee_records, clock_in 있는 행만, 1000행 range 루프
 //   · 예상 급여 = floor(시급 × 총분 / 60)  (시급 위안/시간)
 // ============================================================
@@ -32,17 +35,24 @@ export interface PayrollEmployee {
   birth_date: string | null;
 }
 
-export interface PayrollMonth {
-  year: number;
-  month: number;
-  daysInMonth: number;
+/** 날짜 범위의 급여 데이터 */
+export interface PayrollRange {
+  /** YYYY-MM-DD (포함) */
   startDate: string;
+  /** YYYY-MM-DD (포함) */
   endDate: string;
   records: PayrollRecord[];
-  /** 그 달 기록이 있는 직원 (이름순) */
+  /** 그 범위에 기록이 있는 직원 (이름순) */
   employees: PayrollEmployee[];
   /** 직원별 총 근무 분 */
   minutesByEmployee: Map<string, number>;
+}
+
+/** 한 달의 급여 데이터 */
+export interface PayrollMonth extends PayrollRange {
+  year: number;
+  month: number;
+  daysInMonth: number;
 }
 
 const PAGE = 1000;
@@ -63,14 +73,9 @@ export function parseYearMonth(yearParam: string | null, monthParam: string | nu
 }
 
 // ============================================================
-// 월 급여 데이터 조회
+// 날짜 범위 급여 데이터 조회 (startDate ~ endDate, 양 끝 포함)
 // ============================================================
-export async function fetchPayrollMonth(year: number, month: number): Promise<PayrollMonth> {
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const mm = String(month).padStart(2, '0');
-  const startDate = `${year}-${mm}-01`;
-  const endDate = `${year}-${mm}-${String(daysInMonth).padStart(2, '0')}`;
-
+export async function fetchPayrollRange(startDate: string, endDate: string): Promise<PayrollRange> {
   // ── 출근기록 (1000행 우회) ──
   const records: PayrollRecord[] = [];
   let from = 0;
@@ -109,7 +114,16 @@ export async function fetchPayrollMonth(year: number, month: number): Promise<Pa
     employees = (data ?? []) as PayrollEmployee[];
   }
 
-  return { year, month, daysInMonth, startDate, endDate, records, employees, minutesByEmployee };
+  return { startDate, endDate, records, employees, minutesByEmployee };
+}
+
+// ============================================================
+// 월 급여 데이터 조회 — 그 달 1일 ~ 말일
+// ============================================================
+export async function fetchPayrollMonth(year: number, month: number): Promise<PayrollMonth> {
+  const period = buildPayrollPeriod(year, month, 1);
+  const range = await fetchPayrollRange(period.startDate, period.endDate);
+  return { ...range, year, month, daysInMonth: period.months[0].daysInMonth };
 }
 
 // ============================================================
@@ -117,14 +131,14 @@ export async function fetchPayrollMonth(year: number, month: number): Promise<Pa
 // ============================================================
 
 /**
- * 월 급여 데이터에서 지정한 출근기록 id 만 남긴 결과를 반환한다.
+ * 급여 데이터에서 지정한 출근기록 id 만 남긴 결과를 반환한다.
  *   · 급여 엑셀 [부분엑셀] — 선택한 시간 셀만 계산할 때 사용
  *   · 선택된 기록이 없는 직원은 employees 에서 제외
- *   · year/month/daysInMonth/startDate/endDate 는 원본 그대로 유지
+ *   · 범위 정보(startDate/endDate, 한 달이면 year/month/daysInMonth)는 원본 그대로 유지
  */
-export function filterPayrollByRecords(month: PayrollMonth, recordIds: string[]): PayrollMonth {
+export function filterPayrollByRecords<T extends PayrollRange>(data: T, recordIds: string[]): T {
   const idSet = new Set(recordIds);
-  const records = month.records.filter((rec) => idSet.has(rec.id));
+  const records = data.records.filter((rec) => idSet.has(rec.id));
 
   const minutesByEmployee = new Map<string, number>();
   for (const rec of records) {
@@ -135,7 +149,7 @@ export function filterPayrollByRecords(month: PayrollMonth, recordIds: string[])
   }
 
   // 기록이 선택된 직원만 (fetchPayrollMonth 의 이름순 정렬 유지)
-  const employees = month.employees.filter((emp) => minutesByEmployee.has(emp.id));
+  const employees = data.employees.filter((emp) => minutesByEmployee.has(emp.id));
 
-  return { ...month, records, employees, minutesByEmployee };
+  return { ...data, records, employees, minutesByEmployee };
 }

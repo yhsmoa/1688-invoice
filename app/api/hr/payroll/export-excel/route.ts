@@ -3,11 +3,19 @@ import ExcelJS from 'exceljs';
 import {
   calcSalary,
   fetchPayrollMonth,
+  fetchPayrollRange,
   filterPayrollByRecords,
   parseYearMonth,
   type PayrollEmployee,
 } from '../../../../../lib/payrollCalc';
 import { fetchPaidItems } from '../../../../../lib/payrollPayments';
+import {
+  buildPayrollPeriod,
+  parsePayrollSpan,
+  periodFileLabel,
+  periodLabel,
+  type PayrollPeriod,
+} from '../../../../../lib/payrollPeriod';
 import { supabase } from '../../../../../lib/supabase';
 
 // ============================================================
@@ -15,9 +23,12 @@ import { supabase } from '../../../../../lib/supabase';
 //
 //   GET  ?year=YYYY&month=MM               → 해당 월 전체 ([엑셀])
 //   GET  ?year=YYYY&month=MM&scope=unpaid  → 지급완료된 시간을 뺀 나머지 ([월급엑셀])
-//   POST { year, month, recordIds[] }      → 선택한 출근기록만 ([부분엑셀])
+//   POST { year, month, months?, recordIds[] } → 선택한 출근기록만 ([부분엑셀])
 //                                            이미 지급완료된 시간이 섞이면 거부 (이중 지급 방지)
+//                                            months(1·3, 생략 = 1) — 급여장부가 보고 있는 기간.
+//                                            3개월이면 달을 넘겨 고른 시간도 한 장으로 계산한다
 //
+//   전체 · 월급 엑셀은 한 달 단위만 만든다 (월급은 달마다 정산) — 기간을 넓히는 것은 부분엑셀뿐
 //   조회·급여 계산은 lib/payrollCalc (급여장부·무역계좌와 공용)
 // 컬럼(헤더 영문): Name | Korean Name | Position | Hourly Wage | Total Hours (h)
 //                | Estimated Salary | Expense | Total Amount | Bank | Account No | ID No | TAX
@@ -106,11 +117,11 @@ const KIND_LABEL: Record<ExcelKind, { sheet: string; file: string }> = {
 
 // ============================================================
 // 워크북 생성 → 엑셀 응답
-//   kind: 전체 / 부분 / 월급(지급분 제외) — KIND_LABEL 참고
+//   period: 시트명 · 파일명에 쓰는 기간 (한 달 또는 3개월)
+//   kind  : 전체 / 부분 / 월급(지급분 제외) — KIND_LABEL 참고
 // ============================================================
 async function buildExcelResponse(
-  year: number,
-  month: number,
+  period: PayrollPeriod,
   employees: PayrollEmployee[],
   minutesMap: Map<string, number>,
   kind: ExcelKind
@@ -119,7 +130,7 @@ async function buildExcelResponse(
 
   const workbook = new ExcelJS.Workbook();
   const label    = KIND_LABEL[kind];
-  const ws       = workbook.addWorksheet(`${year}년 ${month}월 ${label.sheet}`);
+  const ws       = workbook.addWorksheet(`${periodLabel(period)} ${label.sheet}`);
 
   // ── 열 너비 설정 ──────────────────────────────────────────
   ws.columns = [
@@ -195,7 +206,7 @@ async function buildExcelResponse(
   // ── 버퍼로 변환 후 응답 ───────────────────────────────────
   const buffer = await workbook.xlsx.writeBuffer();
 
-  const namePart = `${year}년_${String(month).padStart(2, '0')}월_${label.file}.xlsx`;
+  const namePart = `${periodFileLabel(period)}_${label.file}.xlsx`;
   const filename = encodeURIComponent(namePart);
 
   return new NextResponse(buffer, {
@@ -233,6 +244,7 @@ export async function GET(request: NextRequest) {
     }
 
     // ── 출근기록 · 직원별 총 근무 분 · 직원 정보 (lib/payrollCalc) ──
+    const period    = buildPayrollPeriod(year, month, 1);
     const monthData = await fetchPayrollMonth(year, month);
 
     if (monthData.records.length === 0) {
@@ -243,7 +255,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (scope !== 'unpaid') {
-      return await buildExcelResponse(year, month, monthData.employees, monthData.minutesByEmployee, 'full');
+      return await buildExcelResponse(period, monthData.employees, monthData.minutesByEmployee, 'full');
     }
 
     // ── [월급엑셀]: 지급완료된 출근기록을 빼고 남은 시간만 계산 ──
@@ -262,7 +274,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return await buildExcelResponse(year, month, unpaid.employees, unpaid.minutesByEmployee, 'unpaid');
+    return await buildExcelResponse(period, unpaid.employees, unpaid.minutesByEmployee, 'unpaid');
 
   } catch (error) {
     console.error('급여 엑셀 생성 오류:', error);
@@ -275,7 +287,9 @@ export async function GET(request: NextRequest) {
 
 // ============================================================
 // POST — [부분엑셀]: 선택한 출근기록만 계산
-//   body: { year, month, recordIds: string[] }
+//   body: { year, month, months?: 1 | 3, recordIds: string[] }
+//   · 조회 범위 = 급여장부가 보고 있는 기간 (기준 월을 끝으로 하는 months 개월)
+//   · 선택한 시간이 그 범위에 하나라도 없으면 거부한다 — 빠진 채로 금액이 작게 나오지 않도록
 // ============================================================
 export async function POST(request: NextRequest) {
   try {
@@ -295,7 +309,15 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const { year, month } = ym;
+    // ── 기간(개월 수) 검증 — 생략하면 한 달 ───────────────────
+    const span = parsePayrollSpan(body.months == null ? null : String(body.months));
+    if (span === null) {
+      return NextResponse.json(
+        { success: false, error: 'months 값이 올바르지 않습니다. (1 또는 3)' },
+        { status: 400 }
+      );
+    }
+    const period = buildPayrollPeriod(ym.year, ym.month, span);
 
     // ── 선택 기록 id 검증 (문자열만 · 중복 제거) ──────────────
     if (!Array.isArray(body.recordIds)) {
@@ -316,12 +338,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── 해당 월 조회 후 선택 기록만 필터 ─────────────────────
-    const monthData = await fetchPayrollMonth(year, month);
+    // ── 해당 기간 조회 후 선택 기록만 필터 ───────────────────
+    const rangeData = await fetchPayrollRange(period.startDate, period.endDate);
 
     // 이미 지급완료된 시간이 섞이면 거부 — 부분엑셀로 같은 시간을 두 번 지급하지 않도록
     const paidIds = new Set(
-      (await fetchPaidItems(monthData.startDate, monthData.endDate)).map((p) => p.record_id)
+      (await fetchPaidItems(period.startDate, period.endDate)).map((p) => p.record_id)
     );
     const paidPicked = recordIds.filter((id) => paidIds.has(id)).length;
     if (paidPicked > 0) {
@@ -331,7 +353,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const picked    = filterPayrollByRecords(monthData, recordIds);
+    const picked = filterPayrollByRecords(rangeData, recordIds);
 
     if (picked.records.length === 0) {
       return NextResponse.json(
@@ -340,7 +362,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return await buildExcelResponse(year, month, picked.employees, picked.minutesByEmployee, 'partial');
+    // 선택한 시간 일부가 없으면(그사이 삭제 · 기간 밖) 거부 — 일부만 계산한 금액을 내보내지 않는다
+    //   ([급여지급완료] 의 DB 검증과 같은 기준: 요청한 시간이 전부 있어야 한다)
+    const missing = recordIds.length - picked.records.length;
+    if (missing > 0) {
+      return NextResponse.json(
+        { success: false, error: `선택한 시간 중 ${missing}건을 찾을 수 없습니다. 새로고침 후 다시 선택해 주세요.` },
+        { status: 409 }
+      );
+    }
+
+    return await buildExcelResponse(period, picked.employees, picked.minutesByEmployee, 'partial');
 
   } catch (error) {
     console.error('급여 부분 엑셀 생성 오류:', error);

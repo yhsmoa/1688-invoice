@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 // ============================================================
 // payrollPayments — 급여 지급완료 기록 (서버 전용)
 //
-//   DB: supabase/hr/002_payroll_payments.sql
+//   DB: supabase/hr/002_payroll_payments.sql · 003_payroll_multi_month.sql (달을 넘는 묶음 허용)
 //     · invoiceManager_payroll_payments       — 지급 묶음 ([급여지급완료] 1회)
 //     · invoiceManager_payroll_payment_items  — 출근기록 1건 = 1행 (근무 분·시급 스냅샷)
 //     · payroll_mark_paid / payroll_cancel_paid — 검증·잠금을 한 트랜잭션으로
@@ -71,7 +71,7 @@ export function normalizeRecordIds(raw: unknown): string[] {
 }
 
 // ============================================================
-// 월 활성 지급 항목 조회 (work_date 범위)
+// 활성 지급 항목 조회 (work_date 범위 — 한 달 또는 3개월, 양 끝 포함)
 // ============================================================
 export async function fetchPaidItems(startDate: string, endDate: string): Promise<PaidItem[]> {
   const out: PaidItem[] = [];
@@ -121,6 +121,7 @@ export async function fetchPaidItems(startDate: string, endDate: string): Promis
 // ============================================================
 export interface MarkPaidResult {
   payment_id: string;
+  /** 묶음에서 가장 이른 근무일이 속한 달 (그 달 1일) */
   payroll_month: string;
   paid_date: string;
   record_count: number;

@@ -10,6 +10,15 @@ import { calcSalary, paidByEmployee, todayKSTString, type PaidItem } from './uti
 import MarkPaidModal, { type MarkPaidRow } from './components/MarkPaidModal';
 import { useEmployeeDetail } from './hooks/useEmployeeDetail';
 import EmployeeDetailSlide from '../employees/components/EmployeeDetailSlide';
+import {
+  buildPayrollPeriod,
+  listPeriodDays,
+  periodFileLabel,
+  periodLabel,
+  DEFAULT_PAYROLL_SPAN,
+  PAYROLL_SPANS,
+  type PayrollSpan,
+} from '../../../lib/payrollPeriod';
 import './Payroll.css';
 
 // ============================================================
@@ -115,10 +124,6 @@ const calcMinutesFromTimes = (clockIn: string, clockOut: string): number | null 
   return Math.floor(net / 30) * 30;
 };
 
-/** 날짜 → 요일 인덱스 (0=일, 6=토) */
-const getDayIndex = (year: number, month: number, day: number): number =>
-  new Date(year, month - 1, day).getDay();
-
 /** YYYY-MM-DD + HH:MM → ISO string (브라우저 로컬 타임존 기준) */
 const toISO = (date: string, time: string): string =>
   new Date(`${date}T${time}:00`).toISOString();
@@ -143,12 +148,21 @@ const Payroll: React.FC = () => {
   const now = new Date();
   const [year, setYear]               = useState(now.getFullYear());
   const [month, setMonth]             = useState(now.getMonth() + 1);
+  /** 조회 기간(개월 수) — 1: 그 달만 / 3: 두 달 전부터 이어서 (달을 넘는 주를 한 번에 고른다) */
+  const [span, setSpan]               = useState<PayrollSpan>(DEFAULT_PAYROLL_SPAN);
   const [employees, setEmployees]     = useState<Employee[]>([]);
   const [records, setRecords]         = useState<AttendanceRecord[]>([]);
-  const [daysInMonth, setDaysInMonth] = useState(0);
   const [isLoading, setIsLoading]     = useState(false);
   /** 급여 지급완료 항목 (활성) — 시간 셀 ✓ · 정리 패널 지급/미지급 */
   const [paidItems, setPaidItems]     = useState<PaidItem[]>([]);
+
+  // ── 조회 기간 — 날짜 행 · 표기 · 엑셀 파일명 (서버와 같은 lib/payrollPeriod 로 계산) ──
+  /** 기준 월(year·month)을 끝으로 하는 span 개월 */
+  const period = useMemo(() => buildPayrollPeriod(year, month, span), [year, month, span]);
+  /** 기간의 모든 날 — 시간표 한 행씩 */
+  const periodDays = useMemo(() => listPeriodDays(period), [period]);
+  /** 한 달 보기 여부 — 전체·월급 엑셀은 한 달 보기에서만 */
+  const isMonthView = span === 1;
 
   // ============================================================
   // ③ 시간 수정/삭제 모달 상태
@@ -178,6 +192,7 @@ const Payroll: React.FC = () => {
   // ④-1 엑셀 다운로드 / 부분엑셀(시간 셀 선택)
   //   · [엑셀]     : GET  — 해당 월 전체 (부분엑셀 모드면 POST — 선택한 출근기록만)
   //   · [월급엑셀] : GET scope=unpaid — 지급완료된 시간을 뺀 나머지
+  //   전체 · 월급 엑셀은 한 달 단위 — 3개월 보기에서는 선택분 엑셀만 만든다
   // ============================================================
   const [isExporting, setIsExporting] = useState(false);
 
@@ -226,7 +241,7 @@ const Payroll: React.FC = () => {
 
   /**
    * 엑셀 다운로드
-   *   kind 'sheet'  : [엑셀] — 부분엑셀 모드면 선택분, 아니면 해당 월 전체
+   *   kind 'sheet'  : [엑셀] — 부분엑셀 모드면 선택분(보고 있는 기간 안에서), 아니면 해당 월 전체
    *   kind 'unpaid' : [월급엑셀] — 지급완료된 시간을 뺀 나머지
    */
   const handleExcelExport = async (kind: 'sheet' | 'unpaid') => {
@@ -239,14 +254,15 @@ const Payroll: React.FC = () => {
     }
 
     const isPartial = kind === 'sheet' && isPartialMode && selectedIds.size > 0;
-    const mm = String(month).padStart(2, '0');
+    // 전체 · 월급 엑셀은 한 달 단위 (3개월 보기에서는 버튼을 내지 않는다)
+    if (!isPartial && !isMonthView) return;
     setIsExporting(true);
     try {
       const res = isPartial
         ? await fetch('/api/hr/payroll/export-excel', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ year, month, recordIds: [...selectedIds] }),
+            body:    JSON.stringify({ year, month, months: span, recordIds: [...selectedIds] }),
           })
         : await fetch(
             `/api/hr/payroll/export-excel?year=${year}&month=${month}${kind === 'unpaid' ? '&scope=unpaid' : ''}`
@@ -258,7 +274,7 @@ const Payroll: React.FC = () => {
         return;
       }
       const label = kind === 'unpaid' ? '월급' : isPartial ? '급여_부분' : '급여';
-      await saveExcel(res, `${year}년_${mm}월_${label}.xlsx`);
+      await saveExcel(res, `${periodFileLabel(period)}_${label}.xlsx`);
     } catch {
       alert('엑셀 다운로드 중 오류가 발생했습니다.');
     } finally {
@@ -316,25 +332,24 @@ const Payroll: React.FC = () => {
   // ============================================================
   // ⑦ 데이터 조회 (isUnlocked가 true일 때만 실행)
   //   requestSeqRef — 늦게 도착한 이전 요청 응답이 최신 화면을 덮지 않도록 순번으로 거른다
-  //                   (월을 빠르게 넘기거나, 지급 처리 후 재조회 중 월을 바꾼 경우)
+  //                   (월·기간을 빠르게 바꾸거나, 지급 처리 후 재조회 중 월·기간을 바꾼 경우)
   // ============================================================
   const requestSeqRef = useRef(0);
-  /** 지금 화면에 띄운(또는 불러오는 중인) 연·월 — 늦게 끝난 지급 처리의 재조회가 다른 달을 덮지 않게 */
+  /** 지금 화면에 띄운(또는 불러오는 중인) 연·월·기간 — 늦게 끝난 지급 처리의 재조회가 다른 화면을 덮지 않게 */
   const viewKeyRef = useRef('');
 
   /** 응답 적용 — 업무별 순서 (매니저 → 검수 → 포장 → 단기) 는 시간표·정리 패널 공통 */
   const applyPayroll = (result: {
-    employees: Employee[]; records: AttendanceRecord[]; daysInMonth: number; paidItems?: PaidItem[];
+    employees: Employee[]; records: AttendanceRecord[]; paidItems?: PaidItem[];
   }) => {
     setEmployees(sortByRole(result.employees));
     setRecords(result.records);
-    setDaysInMonth(result.daysInMonth);
     setPaidItems(result.paidItems ?? []);
   };
 
-  const fetchPayroll = useCallback(async (y: number, m: number) => {
+  const fetchPayroll = useCallback(async (y: number, m: number, s: PayrollSpan) => {
     const seq = ++requestSeqRef.current;
-    viewKeyRef.current = `${y}-${m}`;
+    viewKeyRef.current = `${y}-${m}-${s}`;
     setIsLoading(true);
     setEmployees([]);
     setRecords([]);
@@ -342,11 +357,11 @@ const Payroll: React.FC = () => {
     setModal(null);
     setMarkPaid(null);
     setIsSummaryOpen(false);
-    // 월이 바뀌면 이전 달 기록 id 가 남지 않도록 부분엑셀 선택 해제
+    // 월·기간이 바뀌면 화면에 없는 기록 id 가 남지 않도록 부분엑셀 선택 해제
     setIsPartialMode(false);
     setSelectedIds(new Set());
     try {
-      const res    = await fetch(`/api/hr/payroll?year=${y}&month=${m}`);
+      const res    = await fetch(`/api/hr/payroll?year=${y}&month=${m}&months=${s}`);
       const result = await res.json();
       if (seq !== requestSeqRef.current) return;
       if (result.success) applyPayroll(result);
@@ -362,12 +377,12 @@ const Payroll: React.FC = () => {
    *   (지급 금액은 DB 의 시급 스냅샷으로 계산하므로 로컬 값으로 흉내 내지 않는다)
    */
   const reloadSilently = async () => {
-    // 처리 중에 다른 달로 넘어갔으면 그 달은 fetchPayroll 이 이미 새로 읽는다 → 건너뜀
+    // 처리 중에 다른 달·기간으로 넘어갔으면 그 화면은 fetchPayroll 이 이미 새로 읽는다 → 건너뜀
     //   (여기서 순번을 올리면 진행 중인 fetchPayroll 의 로딩 해제가 막힌다)
-    if (viewKeyRef.current !== `${year}-${month}`) return;
+    if (viewKeyRef.current !== `${year}-${month}-${span}`) return;
     const seq = ++requestSeqRef.current;
     try {
-      const res    = await fetch(`/api/hr/payroll?year=${year}&month=${month}`);
+      const res    = await fetch(`/api/hr/payroll?year=${year}&month=${month}&months=${span}`);
       const result = await res.json();
       if (seq !== requestSeqRef.current) return;
       if (result.success) applyPayroll(result);
@@ -378,30 +393,44 @@ const Payroll: React.FC = () => {
 
   useEffect(() => {
     if (!isUnlocked) return;
-    fetchPayroll(year, month);
-  }, [year, month, fetchPayroll, isUnlocked]);
+    fetchPayroll(year, month, span);
+  }, [year, month, span, fetchPayroll, isUnlocked]);
+
+  // ============================================================
+  // ⑦-1 3개월 보기 — 불러온 뒤 기준 월 1일을 화면 가운데로
+  //   달이 이어지는 자리(지난달 말 ~ 기준 월 초)가 바로 보이게 한다. 한 달 보기는 그대로 둔다.
+  //   조용한 재조회(reloadSilently)는 isLoading 을 바꾸지 않으므로 보던 자리가 유지된다.
+  // ============================================================
+  useEffect(() => {
+    if (isLoading || isMonthView) return;
+    const wrapper = tableWrapperRef.current;
+    const anchorFirst = periodDays.find((d) => d.year === year && d.month === month && d.day === 1);
+    if (!wrapper || !anchorFirst) return;
+    const row = wrapper.querySelector<HTMLElement>(`tr[data-date="${anchorFirst.date}"]`);
+    if (!row) return;
+    wrapper.scrollTop = Math.max(0, row.offsetTop - wrapper.clientHeight / 2);
+  }, [isLoading, isMonthView, periodDays, year, month]);
 
   // ============================================================
   // ⑧ 데이터 가공 (useMemo - 항상 최상위에서 호출)
   // ============================================================
 
   /**
-   * recordMap: Map<day, Map<employee_id, AttendanceRecord>>
-   * 날짜(1~31) × 직원ID 기반 O(1) 조회
+   * recordMap: Map<work_date, Map<employee_id, AttendanceRecord>>
+   * 날짜(YYYY-MM-DD) × 직원ID 기반 O(1) 조회 — 여러 달을 이어 봐도 날짜가 겹치지 않는다
    */
   const recordMap = useMemo(() => {
-    const map = new Map<number, Map<string, AttendanceRecord>>();
+    const map = new Map<string, Map<string, AttendanceRecord>>();
     records.forEach((rec) => {
-      const day = parseInt(rec.work_date.split('-')[2], 10);
-      if (!map.has(day)) map.set(day, new Map());
-      map.get(day)!.set(rec.employee_id, rec);
+      if (!map.has(rec.work_date)) map.set(rec.work_date, new Map());
+      map.get(rec.work_date)!.set(rec.employee_id, rec);
     });
     return map;
   }, [records]);
 
   /**
    * employeeTotals: Map<employee_id, total_minutes>
-   * 직원별 월 총 근무 분
+   * 직원별 조회 기간 총 근무 분
    */
   const employeeTotals = useMemo(() => {
     const totals = new Map<string, number>();
@@ -430,12 +459,6 @@ const Payroll: React.FC = () => {
   const groupStartIds = useMemo(
     () => new Set(roleGroups.map((g) => g.employees[0].id)),
     [roleGroups]
-  );
-
-  /** 날짜 배열 [1 .. daysInMonth] */
-  const days = useMemo(
-    () => Array.from({ length: daysInMonth }, (_, i) => i + 1),
-    [daysInMonth]
   );
 
   /** 지급완료 항목: record_id → 지급 정보 (시간 셀 ✓ · 선택 차단 · 모달 잠금) */
@@ -594,9 +617,8 @@ const Payroll: React.FC = () => {
     });
   };
 
-  /** 빈 셀 클릭 → 신규 추가 모달 열기 */
-  const openCreateModal = (emp: Employee, day: number) => {
-    const workDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  /** 빈 셀 클릭 → 신규 추가 모달 열기 (workDate: 그 행의 날짜 YYYY-MM-DD) */
+  const openCreateModal = (emp: Employee, workDate: string) => {
     setModal({
       recordId:     '',
       employeeId:   emp.id,
@@ -765,7 +787,7 @@ const Payroll: React.FC = () => {
             <div className="pr-nav-bar">
               <div className="pr-nav-left">
                 <button className="pr-nav-btn" onClick={goToPrevMonth}>◀</button>
-                <span className="pr-month-label">{year}년 {month}월</span>
+                <span className="pr-month-label">{periodLabel(period)}</span>
                 <button
                   className="pr-nav-btn"
                   onClick={goToNextMonth}
@@ -773,7 +795,22 @@ const Payroll: React.FC = () => {
                 >
                   ▶
                 </button>
-                {/* 이번 달 지급완료 건수 */}
+                {/* 조회 기간 [1개월 | 3개월] — 3개월은 기준 월까지 세 달을 이어서 보여준다
+                    (주 단위 지급처럼 달을 넘는 시간을 끊지 않고 선택) */}
+                <div className="pr-span-toggle" role="group" aria-label="조회 기간">
+                  {PAYROLL_SPANS.map((s) => (
+                    <button
+                      key={s}
+                      className={`pr-span-btn${span === s ? ' is-active' : ''}`}
+                      onClick={() => setSpan(s)}
+                      aria-pressed={span === s}
+                      title={s === 1 ? '한 달만 보기' : `${s}개월을 이어서 보기 — 달을 넘는 주를 한 번에 선택`}
+                    >
+                      {s}개월
+                    </button>
+                  ))}
+                </div>
+                {/* 조회 기간의 지급완료 건수 */}
                 {!isLoading && paidItems.length > 0 && (
                   <span className="pr-paid-count">✓ 지급완료 {paidItems.length}건</span>
                 )}
@@ -787,7 +824,8 @@ const Payroll: React.FC = () => {
 
               {/* 버튼: 데이터 있을 때만 표시
                   · 평소     : [정리] [부분엑셀] [급여지급완료] [월급엑셀] [엑셀]
-                  · 선택 모드 : [취소(n)] [급여지급완료] [엑셀(선택분)] */}
+                  · 선택 모드 : [취소(n)] [급여지급완료] [엑셀(선택분)]
+                  · 3개월 보기: [월급엑셀] · 전체 [엑셀] 없음 — 한 달 단위 엑셀이라 한 달 보기에서만 */}
               {!isLoading && employees.length > 0 && (
                 <div className="pr-nav-actions">
                   {!isPartialMode && (
@@ -816,7 +854,7 @@ const Payroll: React.FC = () => {
                   >
                     급여지급완료
                   </button>
-                  {!isPartialMode && (
+                  {!isPartialMode && isMonthView && (
                     <button
                       className="pr-monthly-btn"
                       onClick={() => handleExcelExport('unpaid')}
@@ -826,14 +864,16 @@ const Payroll: React.FC = () => {
                       월급엑셀
                     </button>
                   )}
-                  <button
-                    className="pr-excel-btn"
-                    onClick={() => handleExcelExport('sheet')}
-                    disabled={isExporting}
-                    title={isPartialMode ? '선택한 시간만 급여 엑셀' : '이번 달 전체 급여 엑셀 (지급완료 포함)'}
-                  >
-                    {isExporting ? '생성 중...' : '엑셀'}
-                  </button>
+                  {(isMonthView || isPartialMode) && (
+                    <button
+                      className="pr-excel-btn"
+                      onClick={() => handleExcelExport('sheet')}
+                      disabled={isExporting}
+                      title={isPartialMode ? '선택한 시간만 급여 엑셀' : '이번 달 전체 급여 엑셀 (지급완료 포함)'}
+                    >
+                      {isExporting ? '생성 중...' : '엑셀'}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -847,13 +887,14 @@ const Payroll: React.FC = () => {
               {isLoading ? (
                 <div className="pr-state-msg">불러오는 중...</div>
               ) : employees.length === 0 ? (
-                <div className="pr-state-msg">{year}년 {month}월 근무 기록이 없습니다.</div>
+                <div className="pr-state-msg">{periodLabel(period)} 근무 기록이 없습니다.</div>
               ) : (
-                <table className="pr-table">
+                <table className={`pr-table${isMonthView ? '' : ' pr-table-range'}`}>
 
-                  {/* colgroup: 날짜 고정 / 직원별 시간(내용 폭 그대로, 생략 없음) + h(고정) */}
+                  {/* colgroup: 날짜 고정 (3개월 보기는 "월/일" 이라 조금 넓다 — CSS) /
+                      직원별 시간(내용 폭 그대로, 생략 없음) + h(고정) */}
                   <colgroup>
-                    <col style={{ width: '36px' }} />
+                    <col className="pr-col-date" />
                     {employees.flatMap((_, i) => [
                       <col key={`col-r-${i}`} />,
                       <col key={`col-h-${i}`} style={{ width: '52px' }} />,
@@ -916,20 +957,25 @@ const Payroll: React.FC = () => {
                   </thead>
 
                   <tbody>
-                    {/* ── 일별 행 ── */}
-                    {days.map((day) => {
-                      const di        = getDayIndex(year, month, day);
-                      const isSun     = di === 0;
-                      const isSat     = di === 6;
+                    {/* ── 일별 행 (조회 기간의 모든 날 — 3개월 보기는 세 달이 이어진다) ── */}
+                    {periodDays.map((d, idx) => {
+                      const isSun     = d.weekday === 0;
+                      const isSat     = d.weekday === 6;
                       const isWeekend = isSun || isSat;
+                      // 3개월 보기: 달이 바뀌는 첫 날 위에 굵은 선 (맨 첫 행은 제외)
+                      const isMonthStart = !isMonthView && d.day === 1 && idx > 0;
+                      const rowClass = [
+                        isWeekend ? 'pr-row-weekend' : '',
+                        isMonthStart ? 'pr-row-month-start' : '',
+                      ].filter(Boolean).join(' ');
 
                       return (
-                        <tr key={day} className={isWeekend ? 'pr-row-weekend' : ''}>
+                        <tr key={d.date} data-date={d.date} className={rowClass}>
 
-                          {/* 날짜 숫자 셀 (주말 색상 구분) */}
+                          {/* 날짜 셀 (주말 색상 구분) — 한 달 보기: 일 / 3개월 보기: 월/일 */}
                           <td className="pr-td-date">
                             <span className={`pr-dn${isSun ? ' sun' : isSat ? ' sat' : ''}`}>
-                              {day}
+                              {isMonthView ? d.day : `${d.month}/${d.day}`}
                             </span>
                           </td>
 
@@ -940,7 +986,7 @@ const Payroll: React.FC = () => {
                                               (기록 없는 칸·지급완료된 칸은 선택 불가)
                               - 지급완료    : 두 칸 연초록 + 시간 옆 ✓ */}
                           {employees.flatMap((emp) => {
-                            const rec = recordMap.get(day)?.get(emp.id);
+                            const rec = recordMap.get(d.date)?.get(emp.id);
                             const groupStart = groupStartIds.has(emp.id) ? ' pr-group-start' : '';
                             const paid       = rec ? paidMap.get(rec.id) : undefined;
                             const paidCls    = paid ? ' pr-td-paid' : '';
@@ -959,7 +1005,7 @@ const Payroll: React.FC = () => {
 
                             const onCellClick = isPartialMode
                               ? (pickable ? () => toggleSelect(rec!.id) : undefined)
-                              : (rec ? () => openModal(emp, rec) : () => openCreateModal(emp, day));
+                              : (rec ? () => openModal(emp, rec) : () => openCreateModal(emp, d.date));
 
                             return [
                               <td
@@ -1180,7 +1226,7 @@ const Payroll: React.FC = () => {
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="pr-panel-header">
-                  <h2 className="pr-panel-title">{year}년 {month}월 급여 정산</h2>
+                  <h2 className="pr-panel-title">{periodLabel(period)} 급여 정산</h2>
                   <button
                     className="pr-panel-close"
                     onClick={() => setIsSummaryOpen(false)}

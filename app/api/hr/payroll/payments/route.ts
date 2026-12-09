@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 //
 //   Body: { record_ids: string[], paid_date: 'YYYY-MM-DD', note?: string }
 //   선택한 출근기록(시간 셀)을 한 묶음으로 지급완료 처리한다.
-//   검증(존재·퇴근 기록·같은 달·이미 지급·지급일 범위)과 기록은 DB 함수가 한 트랜잭션으로 한다.
+//   검증(존재·퇴근 기록·이미 지급·지급일 범위)과 기록은 DB 함수가 한 트랜잭션으로 한다.
+//   달 제한은 없다 — 3개월 보기에서 달을 넘겨 고른 한 주도 한 묶음 (supabase/hr/003_payroll_multi_month.sql)
 //   지급 취소는 ./cancel
 // ============================================================
 export async function POST(request: NextRequest) {
