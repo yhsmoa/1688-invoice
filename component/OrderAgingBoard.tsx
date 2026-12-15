@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import {
+  AGING_ALERT_DAY,
   AGING_KINDS,
   AGING_MAX_DAY,
   agingLinkQuery,
@@ -17,6 +18,7 @@ import './OrderAgingBoard.css';
 // 홈 — 사업자별 경과일 표
 //   사업자마다 두 줄: 배송완료 후 N일째(입고 대기) / 입고 후 N일째(출고 대기)
 //   칸: 상품 건수 (아래 작은 글씨는 수량) — 누르면 주문상태 V2 에서 그 상품만 보여 준다
+//   새 탭으로 연다 — 홈으로 돌아올 때마다 표를 다시 불러오지 않게
 //   집계 기준은 lib/orderAging.ts
 // ============================================================
 
@@ -57,21 +59,28 @@ const OrderAgingBoard: React.FC = () => {
   const renderRow = (user: UserAging, kind: AgingKind) => (
     <tr key={kind}>
       <th scope="row" className="oa-label" title={t(`orderAging.${kind}Hint`)}>{t(`orderAging.${kind}`)}</th>
-      {[user[kind].total, ...user[kind].days].map((cell, i) => (
-        <td key={i} className={i === 0 ? 'oa-total' : undefined}>
-          {cell.items === 0 ? (
-            <span className="oa-zero">0</span>
-          ) : (
-            <Link
-              className="oa-link"
-              href={`/order-status-v2?${agingLinkQuery({ userCode: user.user_code, kind, day: i === 0 ? null : i - 1 })}`}
-            >
-              <span className="oa-items">{cell.items.toLocaleString()}</span>
-              <span className="oa-qty">{t('orderAging.qty', { qty: cell.qty.toLocaleString() })}</span>
-            </Link>
-          )}
-        </td>
-      ))}
+      {/* 첫 칸은 합계(day = null), 그다음부터 0일째 */}
+      {[user[kind].total, ...user[kind].days].map((cell, i) => {
+        const day = i === 0 ? null : i - 1;
+        const cellClass = day === null ? 'oa-total' : day === AGING_ALERT_DAY ? 'oa-alert' : undefined;
+        return (
+          <td key={i} className={cellClass}>
+            {cell.items === 0 ? (
+              <span className="oa-zero">0</span>
+            ) : (
+              <Link
+                className="oa-link"
+                href={`/order-status-v2?${agingLinkQuery({ userCode: user.user_code, kind, day })}`}
+                target="_blank"
+                rel="noopener"
+              >
+                <span className="oa-items">{cell.items.toLocaleString()}</span>
+                <span className="oa-qty">{t('orderAging.qty', { qty: cell.qty.toLocaleString() })}</span>
+              </Link>
+            )}
+          </td>
+        );
+      })}
     </tr>
   );
 
@@ -81,7 +90,7 @@ const OrderAgingBoard: React.FC = () => {
 
       {users.map((user) => (
         <div key={user.user_code} className="oa-card">
-          {/* ── 사업자 + 보관 상품 안내 ── */}
+          {/* ── 사업자 + 재고에 배치된 상품 안내 ── */}
           <div className="oa-card-head">
             <h2 className="oa-user">{user.user_code}</h2>
             {user.stored.items > 0 && (

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabase';
 import { parseAgingLink } from '../../../../../lib/orderAging';
-import { loadUserAgingEntries } from '../../../../../lib/orderAgingServer';
+import { loadUserAgingEntries } from '../orderAgingShared';
 
 export const dynamic = 'force-dynamic';
 

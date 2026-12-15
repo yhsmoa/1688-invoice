@@ -125,3 +125,9 @@
 .oa-zero {
   color: #ccc;
 }
+
+/* ── 빨간색으로 강조하는 일수 (lib/orderAging AGING_ALERT_DAY) ── */
+.oa-alert .oa-items,
+.oa-alert .oa-qty {
+  color: #dc2626;
+}

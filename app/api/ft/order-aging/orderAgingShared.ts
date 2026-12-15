@@ -1,11 +1,13 @@
-import { supabase } from './supabase';
+import { supabase } from '../../../../lib/supabase';
+import { rpcAll } from '../storage/storageShared';
 import {
   classifyAging,
   pickDeliveredAt,
   type AgingEntry,
   type AgingFulfillmentRow,
   type AgingItemRow,
-} from './orderAging';
+  type AgingStockLine,
+} from '../../../../lib/orderAging';
 
 // ============================================================
 // 경과일 집계용 조회 (서버 전용) — 분류 기준은 lib/orderAging.ts
@@ -14,6 +16,7 @@ import {
 //     → json 하나로 돌려줘 1000행 제한을 받지 않는다
 //   · 배송완료 시각은 im_1688_delivery_history (order_no 가 PK) 를 500개씩 조회
 //     → 한 번에 최대 500행이라 1000행 제한에 걸리지 않는다
+//   · 보관 상품의 입고 줄은 재고 화면 [작업중] 과 같은 함수 · 같은 페이지 루프(rpcAll)
 // ============================================================
 
 const IN_CHUNK_SIZE = 500;
@@ -60,16 +63,17 @@ export async function loadUserAgingEntries(userId: string, now: Date): Promise<A
   const productIds = [...new Set(items.map((i) => i.product_id).filter((v): v is string => !!v))];
   const orderNos = [...new Set(items.map((i) => (i['1688_order_id'] ?? '').trim()).filter(Boolean))];
 
-  const [lookup, deliveredAt] = await Promise.all([
+  const [lookup, deliveredAt, stockLines] = await Promise.all([
     supabase.rpc('ft_fulfillments_lookup', {
       p_order_item_ids: items.map((i) => i.id),
       p_product_ids: productIds,
       p_user_id: userId,
     }),
     loadDeliveredAt(orderNos),
+    rpcAll<AgingStockLine>('ft_storage_pending_lines', { p_user_id: userId }),
   ]);
   if (lookup.error) throw lookup.error;
   const { inbound, outbound } = lookup.data as { inbound: AgingFulfillmentRow[]; outbound: AgingFulfillmentRow[] };
 
-  return classifyAging(items, inbound, outbound, deliveredAt, now);
+  return classifyAging(items, inbound, outbound, deliveredAt, stockLines, now);
 }

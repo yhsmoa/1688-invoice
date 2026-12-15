@@ -3,7 +3,7 @@ import { toKstDate } from './periodBucket';
 
 // ============================================================
 // 홈 — 진행 중 상품의 경과일 집계 (사업자별)
-//   조회 : lib/orderAgingServer.ts (서버 전용)
+//   조회 : app/api/ft/order-aging/orderAgingShared.ts (서버 전용)
 //   API  : app/api/ft/order-aging/route.ts (칸별 건수) · order-aging/items/route.ts (칸 하나의 상품 목록)
 //   화면 : component/OrderAgingBoard.tsx (홈 표) → 숫자 클릭 → /order-status-v2 (그 상품만 표시)
 //
@@ -20,9 +20,11 @@ import { toKstDate } from './periodBucket';
 // 2) arrived    입고 후 출고 대기
 //      입고된 수량 중 아직 출고 확정(쉽먼트)되지 않은 것이 있는 상품.
 //      경과일 = 마지막 입고일부터 / 수량 = 입고 − 출고
-//      재고 보관(arrival_route = 'STOCK') 상품은 오래 두는 것이 정상이라 경과일에 넣지 않고
-//      stored 로 따로 센다.
+//      재고 보관(arrival_route = 'STOCK') 상품도 아직 위치에 배치하지 않은 수량은 여기에 센다.
+//      배치가 끝난 수량(꺼내서 박스에 담은 것 포함)은 오래 두는 것이 정상이라 빼고 stored 로 따로 센다.
+//      배치 여부는 재고 화면 [작업중] 과 같은 DB 함수(ft_storage_pending_lines)로 정한다.
 //
+//   일부만 배치된 상품은 arrived 와 stored 에 수량이 나뉘어 들어간다.
 //   일부만 입고된 상품은 두 쪽에 다 나온다 (안 들어온 수량 / 들어온 수량이라 겹치지 않는다).
 //   출고 수량은 product_id 기준이다 (세트 구성품이 포장 행을 공유 — lib/confirmDone 과 동일).
 //   경과일은 한국 날짜 차이다: 오늘 = 0일째, 어제 = 1일째.
@@ -34,6 +36,9 @@ export const AGING_USER_CODES: readonly string[] = ['BZ', 'BO', 'BR'];
 /** 이 일수부터는 'N일 이상' 한 칸으로 묶는다 */
 export const AGING_MAX_DAY = 14;
 
+/** 홈 표에서 빨간색으로 표시하는 일수 */
+export const AGING_ALERT_DAY = 4;
+
 // ============================================================
 // 타입
 // ============================================================
@@ -41,7 +46,7 @@ export const AGING_KINDS = ['delivered', 'arrived'] as const;
 /** 경과일 표의 줄 — 배송완료 후 / 입고 후 */
 export type AgingKind = (typeof AGING_KINDS)[number];
 
-/** 상품 1건의 분류 결과 (stored = 재고 보관, 경과일 표에는 넣지 않는다) */
+/** 상품 1건의 분류 결과 (stored = 재고에 배치 완료, 경과일 표에는 넣지 않는다) */
 export interface AgingEntry {
   itemId: string;
   kind: AgingKind | 'stored';
@@ -93,6 +98,13 @@ export interface AgingFulfillmentRow {
   shipment_id?: string | null;
 }
 
+/** ft_storage_pending_lines 의 입고 줄 — 보관 상품의 배치 계산용 */
+export interface AgingStockLine {
+  product_id: string;
+  line_qty: number;
+  line_unplaced: number;
+}
+
 // ============================================================
 // helper
 // ============================================================
@@ -125,12 +137,14 @@ const sumInto = <K>(map: Map<K, number>, key: K, qty: number): void => {
 // ============================================================
 // 사업자 1곳의 상품 분류 — 상품마다 어느 줄 · 며칠째 · 몇 개인지
 //   deliveredAt: 1688 주문번호 → 배송완료로 처음 확인된 시각 (ISO)
+//   stockLines : 보관 상품의 입고 줄 전부 (미배치 0 인 줄 포함)
 // ============================================================
 export function classifyAging(
   items: AgingItemRow[],
   inbound: AgingFulfillmentRow[],
   outbound: AgingFulfillmentRow[],
   deliveredAt: Map<string, string>,
+  stockLines: AgingStockLine[],
   now: Date,
 ): AgingEntry[] {
   const today = toKstDate(now.toISOString());
@@ -159,6 +173,11 @@ export function classifyAging(
     }
   }
 
+  // ── 보관 상품에서 처리가 끝난 수량 (배치 · 박스 담기 · 반품) — product_id 기준, 세트면 세트 수 ──
+  //    입고 줄이 없는 상품(세트 구성품이 덜 들어와 아직 배치할 수 없음)은 0 → 들어온 수량이 모두 미배치
+  const settledQty = new Map<string, number>();
+  for (const l of stockLines) sumInto(settledQty, l.product_id, l.line_qty - l.line_unplaced);
+
   // ── 상품별 분류 ──
   const out: AgingEntry[] = [];
 
@@ -178,8 +197,12 @@ export function classifyAging(
     const inHouse = arrived - (item.product_id ? shippedQty.get(item.product_id) ?? 0 : 0);
     const arrivalIso = lastArrivalAt.get(item.id);
     if (inHouse > 0 && arrivalIso) {
-      const kind = item.arrival_route === 'STOCK' ? 'stored' : 'arrived';
-      out.push({ itemId: item.id, kind, day: dayCell(arrivalIso, today), qty: inHouse });
+      const day = dayCell(arrivalIso, today);
+      const unplaced = item.arrival_route === 'STOCK' && item.product_id
+        ? Math.min(inHouse, Math.max(0, (arrivedQty.get(item.id) ?? 0) - (settledQty.get(item.product_id) ?? 0)))
+        : inHouse;
+      if (unplaced > 0) out.push({ itemId: item.id, kind: 'arrived', day, qty: unplaced });
+      if (inHouse > unplaced) out.push({ itemId: item.id, kind: 'stored', day, qty: inHouse - unplaced });
     }
   }
 
