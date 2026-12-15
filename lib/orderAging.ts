@@ -36,8 +36,8 @@ export const AGING_USER_CODES: readonly string[] = ['BZ', 'BO', 'BR'];
 /** 이 일수부터는 'N일 이상' 한 칸으로 묶는다 */
 export const AGING_MAX_DAY = 14;
 
-/** 홈 표에서 빨간색으로 표시하는 일수 */
-export const AGING_ALERT_DAY = 4;
+/** 홈 표에서 이 일수부터 빨간색으로 표시한다 */
+export const AGING_ALERT_FROM_DAY = 4;
 
 // ============================================================
 // 타입

@@ -126,7 +126,7 @@
   color: #ccc;
 }
 
-/* ── 빨간색으로 강조하는 일수 (lib/orderAging AGING_ALERT_DAY) ── */
+/* ── 빨간색으로 강조하는 일수 (lib/orderAging AGING_ALERT_FROM_DAY 부터) ── */
 .oa-alert .oa-items,
 .oa-alert .oa-qty {
   color: #dc2626;

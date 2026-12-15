@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import {
-  AGING_ALERT_DAY,
+  AGING_ALERT_FROM_DAY,
   AGING_KINDS,
   AGING_MAX_DAY,
   agingLinkQuery,
@@ -62,7 +62,7 @@ const OrderAgingBoard: React.FC = () => {
       {/* 첫 칸은 합계(day = null), 그다음부터 0일째 */}
       {[user[kind].total, ...user[kind].days].map((cell, i) => {
         const day = i === 0 ? null : i - 1;
-        const cellClass = day === null ? 'oa-total' : day === AGING_ALERT_DAY ? 'oa-alert' : undefined;
+        const cellClass = day === null ? 'oa-total' : day >= AGING_ALERT_FROM_DAY ? 'oa-alert' : undefined;
         return (
           <td key={i} className={cellClass}>
             {cell.items === 0 ? (
