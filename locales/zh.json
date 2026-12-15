@@ -1,4 +1,19 @@
 {
+  "orderAging": {
+    "loading": "正在加载天数…",
+    "error": "天数加载失败，请刷新页面。",
+    "note": "进行中的商品件数（小字为数量）· 今天为第0天 · 签收日为物流状态 CSV 中首次显示已签收的日期 · 点击数字查看对应商品",
+    "clear": "清除此条件（显示全部）",
+    "total": "合计",
+    "day": "第{{day}}天",
+    "dayOver": "{{day}}天以上",
+    "qty": "{{qty}}个",
+    "delivered": "签收后",
+    "deliveredHint": "1688 已签收但尚未全部入库的商品",
+    "arrived": "入库后",
+    "arrivedHint": "已入库但尚未出库的商品（按最后入库日，不含库存保管）",
+    "stored": "库存保管 {{items}}件（{{qty}}个）不计入入库后一行"
+  },
   "menu": {
     "importProduct": "商品入库",
     "exportProduct": "商品出库",

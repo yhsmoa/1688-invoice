@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import TopsideMenu from '../component/TopsideMenu';
 import LeftsideMenu from '../component/LeftsideMenu';
+import OrderAgingBoard from '../component/OrderAgingBoard';
 import './index.css';
 
 interface StatsData {
@@ -96,6 +97,7 @@ const IndexPage: React.FC = () => {
             <div className="page-header">
               <h1 className="page-title">안녕하세요</h1>
             </div>
+            <OrderAgingBoard />
           </div>
         </main>
       </div>

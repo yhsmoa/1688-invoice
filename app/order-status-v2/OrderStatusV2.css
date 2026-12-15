@@ -528,6 +528,35 @@
 }
 
 /* ── [확인필요] hover 기준 팝업 (components/AlertCriteriaPopover) ── */
+/* ── 홈 경과일 표에서 넘어온 조건 표시 (무채색) ── */
+.os-v2-aging-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 6px;
+  background: #f4f4f5;
+  color: #18181b;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.os-v2-aging-chip-clear {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: #71717a;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.os-v2-aging-chip-clear:hover {
+  color: #18181b;
+}
+
 .os-v2-alert-btn-wrap {
   display: inline-flex;
 }

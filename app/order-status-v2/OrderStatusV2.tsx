@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import TopsideMenu from '../../component/TopsideMenu';
 import LeftsideMenu from '../../component/LeftsideMenu';
 import {
@@ -12,6 +13,7 @@ import {
   useOrderStatusPagination,
   type FtOrderItem,
 } from './hooks/useOrderStatusData';
+import { useAgingFilter } from './hooks/useAgingFilter';
 import FulfillmentLogModal, { type DeliveryTracking } from './components/FulfillmentLogModal';
 import DeliveryStatusTools from './components/DeliveryStatusTools';
 import NewOrderStatusButton from './components/NewOrderStatusButton';
@@ -33,6 +35,7 @@ import {
   mergeDeliveryCodes,
 } from './utils/deliveryStatusMap';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { AGING_MAX_DAY } from '../../lib/orderAging';
 import './OrderStatusV2.css';
 
 // ============================================================
@@ -54,6 +57,7 @@ function getSetGroupKey(item: FtOrderItem): string | null {
 const OrderStatusV2: React.FC = () => {
   // 현재 언어 (배송 상태 표시 — zh 면 원본 중국어 그대로)
   const { language } = useLanguage();
+  const { t } = useTranslation();
 
   // ============================================================
   // 1) 사용자 드롭박스 (ft_users)
@@ -84,6 +88,12 @@ const OrderStatusV2: React.FC = () => {
 
   // 상태 필터 (PROCESSING 기본 / ALL 전체)
   const [statusMode, setStatusMode] = useState<'PROCESSING' | 'ALL'>('PROCESSING');
+
+  // ── 홈 경과일 표에서 넘어온 조건 — 그 칸의 상품만 표시 (사업자도 자동 선택) ──
+  const aging = useAgingFilter(selectedUserId, (userId) => {
+    setSelectedUserId(userId);
+    fetchItems(userId, statusMode);
+  });
 
   // ============================================================
   // 2-1) 주문 데이터 업로드·다운로드 — [V2 이전] [1688 XLSX] [XLSX 다운] [주문 ID]
@@ -192,21 +202,23 @@ const OrderStatusV2: React.FC = () => {
   // [⚠️ 확인필요] hover 중 커서 위치 — 판정 기준 팝업(AlertCriteriaPopover) 표시용
   const [alertCriteriaCursor, setAlertCriteriaCursor] = useState<{ x: number; y: number } | null>(null);
 
-  // ── 검색 필터 적용 (필터 없으면 sortedItems 전체) → 모아보기 필터 ──
+  // ── 경과일 조건 → 검색 필터 (없으면 sortedItems 전체) → 모아보기 필터 ──
+  const agingIds = aging.itemIds;
   const filteredItems = useMemo(() => {
+    const base = agingIds === null ? sortedItems : sortedItems.filter((i) => agingIds.has(i.id));
     const searched = searchFilteredIds === null
-      ? sortedItems
-      : sortedItems.filter((i) => searchFilteredIds.has(i.id));
+      ? base
+      : base.filter((i) => searchFilteredIds.has(i.id));
     if (listFilter === 'missing') return searched.filter((i) => orderMissingMap.has(i.id));
     if (listFilter !== 'alert') return searched;
     return searched
       .filter((i) => deliveryAlertMap.has(i.id))
       .sort((a, b) => (deliveryAlertMap.get(b.id)?.days ?? 0) - (deliveryAlertMap.get(a.id)?.days ?? 0));
-  }, [sortedItems, searchFilteredIds, listFilter, deliveryAlertMap, orderMissingMap]);
+  }, [sortedItems, agingIds, searchFilteredIds, listFilter, deliveryAlertMap, orderMissingMap]);
 
   // ── 페이지네이션 (100개/page) — filteredItems 기준 ──
   //    검색했을 때는 결과 전체를 한 화면에 (SEARCH_SHOW_ALL_MAX 초과 시엔 페이지 유지)
-  const isSearchActive = searchFilteredIds !== null;
+  const isSearchActive = searchFilteredIds !== null || agingIds !== null;
   const showAllResults = isSearchActive && filteredItems.length <= SEARCH_SHOW_ALL_MAX;
   const {
     currentPage,
@@ -226,14 +238,16 @@ const OrderStatusV2: React.FC = () => {
 
 
 
+  const clearAging = aging.clear;
   const handleUserChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
       const userId = e.target.value;
+      clearAging();
       setSelectedUserId(userId);
       if (userId) fetchItems(userId, statusMode);
       else clearItems();
     },
-    [fetchItems, clearItems, statusMode]
+    [fetchItems, clearItems, statusMode, clearAging]
   );
 
   // statusMode 변경 시 재조회 (유저가 선택된 경우에만)
@@ -667,7 +681,7 @@ const OrderStatusV2: React.FC = () => {
               <div className="order-status-v2-header-right">
                 {items.length > 0 && (
                   <span className="order-status-v2-count">
-                    {searchFilteredIds !== null || listFilter !== null
+                    {isSearchActive || listFilter !== null
                       ? `${filteredItems.length} / ${items.length}건`
                       : `총 ${items.length}건`}
                   </span>
@@ -758,6 +772,24 @@ const OrderStatusV2: React.FC = () => {
                 >
                   ❓ 주문누락? {orderMissingMap.size}
                 </button>
+                {/* 홈 경과일 표에서 넘어온 조건 — [✕] 로 해제하면 전체 목록 */}
+                {aging.link && (
+                  <span className="os-v2-aging-chip">
+                    {aging.link.userCode} · {t(`orderAging.${aging.link.kind}`)}{' '}
+                    {aging.link.day === null
+                      ? t('orderAging.total')
+                      : t(aging.link.day === AGING_MAX_DAY ? 'orderAging.dayOver' : 'orderAging.day', { day: aging.link.day })}
+                    <button
+                      type="button"
+                      className="os-v2-aging-chip-clear"
+                      onClick={aging.clear}
+                      title={t('orderAging.clear')}
+                      aria-label={t('orderAging.clear')}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                )}
               </div>
               <div className="order-status-v2-action-right">
                 <button
@@ -800,7 +832,9 @@ const OrderStatusV2: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {loading ? (
+                  {aging.failed ? (
+                    <tr><td colSpan={TOTAL_COLS} className="order-status-v2-empty">{t('orderAging.error')}</td></tr>
+                  ) : loading || aging.loading ? (
                     <tr><td colSpan={TOTAL_COLS} className="order-status-v2-empty">로딩 중...</td></tr>
                   ) : !selectedUserId ? (
                     <tr><td colSpan={TOTAL_COLS} className="order-status-v2-empty">사용자를 선택해주세요.</td></tr>

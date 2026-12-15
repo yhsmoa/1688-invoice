@@ -13,6 +13,7 @@
 
 .home-content {
   flex: 1;
+  min-width: 0; /* 넓은 표가 본문을 밀어내지 않고 표 안에서 가로로 밀리게 */
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
