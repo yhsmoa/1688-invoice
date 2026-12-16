@@ -368,13 +368,6 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
         <QtyBadge cell={qty.arrival} />
       </td>
 
-      {/* 배치 — 지금 재고 선반에 있는 수량 (보관(S) 상품이 있는 사업자에서만 열이 보인다) */}
-      {showShelf && (
-        <td className="v2-qty-cell">
-          <QtyBadge cell={qty.shelf} />
-        </td>
-      )}
-
       {/* 포장 — PACKED 합계 (손에 있는 수량을 다 포장하면 초록) */}
       <td className="v2-qty-cell">
         <QtyBadge cell={qty.packed} />
@@ -384,6 +377,13 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
       <td className="v2-qty-cell">
         <QtyBadge cell={qty.cancel} />
       </td>
+
+      {/* 배치 — 지금 재고 선반에 있는 수량 (보관(S) 상품이 있는 사업자에서만 열이 보인다) */}
+      {showShelf && (
+        <td className="v2-qty-cell">
+          <QtyBadge cell={qty.shelf} />
+        </td>
+      )}
 
       {/* 출고 — 출고완료 합계 (출고가 남았으면 주황, 끝나면 회색) */}
       <td className="v2-qty-cell">
