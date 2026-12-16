@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
 //          → ft_fulfillments.shipment_no + shipment_id + shipment=true 업데이트
 //          → 출고된 포장 행의 미처리 이동요청(ft_move_requests) CANCELLED(note='shipped')
 //          → 쉽먼트 작업 끝내기 (ft_shipment_works · SHIPPED) — 그 사업자의 박스에 다시 담을 수 있다
-//   와우출고 박스(supabase/storage/005_wow.sql)는 [서류준비] 단계부터, 박스 통째로만, 일반 박스와 다른 출고번호로 (409)
+//   와우출고 박스(supabase/storage/005_wow.sql)는 [출고준비] 단계부터, 박스 통째로만 (409) — 일반 박스와 함께 출고할 수 있다
 //   쉽먼트 작업 중([작업시작] 을 누른 상태)일 때만 출고할 수 있다 (409 · supabase/shipment/004_shipment_work.sql)
 //
 // 출고일(ft_shipments.date) = 출고번호 끝 6자리(YYMMDD) — 서버가 꺼내 저장한다 (lib/shipmentNo)
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
 }
 
 // ============================================================
-// 와우출고 박스 검사 — 행선지가 쿠팡 센터라 일반 박스와 한 출고번호에 섞지 않고,
+// 와우출고 박스 검사 — 선택에 든 와우 박스만 본다 (일반 박스와 한 출고번호로 함께 출고할 수 있다)
 //   박스의 일부 행만 출고하면 와우 박스 출고 판정(포장 행 전부 shipment_id)이 어긋난다
 //   담기만 한 박스는 이번에 출고하지 않을 수도 있고 서류를 붙이기 전일 수 있다 → [출고준비] 박스만 출고한다
 // ============================================================
@@ -229,9 +229,6 @@ async function checkWowSelection(ids: string[]): Promise<string | null> {
   }
 
   const wowIds = new Set(wowBoxes.map((w) => w.box_info_id));
-  if (rows.some((r) => !r.box_info_id || !wowIds.has(r.box_info_id))) {
-    return '와우출고 박스는 일반 박스와 같은 출고번호로 출고할 수 없습니다. 따로 출고해 주세요.';
-  }
   const selected = new Set(ids);
   const boxRows = await fetchIn<{ id: string; shipment_id: string | null }>(
     'ft_fulfillment_outbounds', 'id, shipment_id', 'box_info_id', Array.from(wowIds));
