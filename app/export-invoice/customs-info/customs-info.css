@@ -326,6 +326,33 @@
   background-color: #f0f0f0;
 }
 
+/* ============================================================ */
+/* 칸 수정 (components/CustomsEditableCell)                       */
+/*   누르면 같은 자리에 입력칸 — 테두리 · 바탕 없이 글자 그대로, 밑줄만 */
+/* ============================================================ */
+.customs-info-editable.is-editing,
+.customs-info-editable.is-editing:hover {
+  background-color: transparent;
+  cursor: text;
+}
+
+.customs-info-inline-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #667eea;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  outline: none;
+}
+
+.customs-info-inline-input:disabled {
+  color: #999;
+}
+
 .customs-info-empty-data {
   text-align: center;
   color: #666;
@@ -403,39 +430,3 @@
   font-size: 14px;
   color: #666;
 }
-
-/* 복사 완료 토스트 */
-.customs-info-copy-toast {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background: rgba(0, 0, 0, 0.8);
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: bold;
-  z-index: 10000;
-  animation: fadeInOut 1.5s ease-in-out;
-}
-
-@keyframes fadeInOut {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.9);
-  }
-  20% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  80% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.9);
-  }
-}
-

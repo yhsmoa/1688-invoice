@@ -5,9 +5,18 @@ import TopsideMenu from '../../../component/TopsideMenu';
 import LeftsideMenu from '../../../component/LeftsideMenu';
 import * as XLSX from 'xlsx';
 import CustomsAddModal, { type CustomsItem } from './components/CustomsAddModal';
+import CustomsEditableCell from './components/CustomsEditableCell';
 import './customs-info.css';
 
+// ============================================================
+// 통관정보 (/export-invoice/customs-info) — invoiceManager-Customs 목록
+//   · 칸을 누르면 그 자리에서 수정 (components/CustomsEditableCell → POST /api/update-customs-item)
+//     품명(한글)은 상품의 품목 값과 이어진 이름이라, 쓰고 있는 상품이 있으면 서버가 거절한다
+//   · [+ 품목 추가] · 엑셀 다운 · 엑셀 업로드
+// ============================================================
+
 type CustomsInfoData = CustomsItem;
+type CustomsField = 'item_name_ko' | 'item_name_en' | 'HS_code' | 'CO';
 
 const CustomsInfo: React.FC = () => {
   const [customsData, setCustomsData] = useState<CustomsInfoData[]>([]);
@@ -18,7 +27,6 @@ const CustomsInfo: React.FC = () => {
   const [paginatedData, setPaginatedData] = useState<CustomsInfoData[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
-  const [showCopyToast, setShowCopyToast] = useState(false);
   const [isUploadingExcel, setIsUploadingExcel] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -131,14 +139,28 @@ const CustomsInfo: React.FC = () => {
 
   const isAllSelected = paginatedData.length > 0 && selectedRows.size === paginatedData.length;
 
-  const handleCopyToClipboard = (text: string, fieldName: string) => {
-    if (!text) return;
-    navigator.clipboard.writeText(text).then(() => {
-      setShowCopyToast(true);
-      setTimeout(() => setShowCopyToast(false), 1500);
-    }).catch(err => {
-      console.error('복사 실패:', err);
-    });
+  // ============================================================
+  // 칸 수정 — 저장되면 목록 · 검색 결과의 그 행만 바꾼다 (다시 불러오지 않는다)
+  //   실패하면 사유를 돌려준다 (칸이 alert 로 보여 주고 원래 값으로 돌아간다)
+  // ============================================================
+  const handleCellSave = async (id: number, field: CustomsField, value: string): Promise<string | null> => {
+    try {
+      const res = await fetch('/api/update-customs-item', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, field, value }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) return json.error || '저장하지 못했습니다.';
+      const saved = json.data as CustomsInfoData;
+      const replace = (list: CustomsInfoData[]) => list.map((row) => (row.id === id ? saved : row));
+      setCustomsData(replace);
+      setFilteredData(replace);
+      return null;
+    } catch (error) {
+      console.error('통관정보 수정 오류:', error);
+      return '저장 중 오류가 발생했습니다.';
+    }
   };
 
   // 엑셀 다운로드 핸들러
@@ -304,34 +326,26 @@ const CustomsInfo: React.FC = () => {
                             className="customs-info-table-checkbox"
                           />
                         </td>
-                        <td
+                        <CustomsEditableCell
                           className="customs-info-item-name-ko"
-                          onClick={() => handleCopyToClipboard(item.item_name_ko || '', '품명(한글)')}
-                          title="클릭하여 복사"
-                        >
-                          {item.item_name_ko || ''}
-                        </td>
-                        <td
+                          value={item.item_name_ko || ''}
+                          onSave={(v) => handleCellSave(item.id, 'item_name_ko', v)}
+                        />
+                        <CustomsEditableCell
                           className="customs-info-item-name-en"
-                          onClick={() => handleCopyToClipboard(item.item_name_en || '', '품명(영문)')}
-                          title="클릭하여 복사"
-                        >
-                          {item.item_name_en || ''}
-                        </td>
-                        <td
+                          value={item.item_name_en || ''}
+                          onSave={(v) => handleCellSave(item.id, 'item_name_en', v)}
+                        />
+                        <CustomsEditableCell
                           className="customs-info-hs-code"
-                          onClick={() => handleCopyToClipboard(item.HS_code || '', 'HS CODE')}
-                          title="클릭하여 복사"
-                        >
-                          {item.HS_code || ''}
-                        </td>
-                        <td
+                          value={item.HS_code || ''}
+                          onSave={(v) => handleCellSave(item.id, 'HS_code', v)}
+                        />
+                        <CustomsEditableCell
                           className="customs-info-co"
-                          onClick={() => handleCopyToClipboard(item.CO || '', '원산지발급')}
-                          title="클릭하여 복사"
-                        >
-                          {item.CO || ''}
-                        </td>
+                          value={item.CO || ''}
+                          onSave={(v) => handleCellSave(item.id, 'CO', v)}
+                        />
                       </tr>
                     ))}
                   </tbody>
@@ -388,12 +402,6 @@ const CustomsInfo: React.FC = () => {
           onClose={() => setShowAddModal(false)}
           onAdded={handleCustomsAdded}
         />
-      )}
-
-      {showCopyToast && (
-        <div className="customs-info-copy-toast">
-          복사되었습니다!
-        </div>
       )}
     </div>
   );
