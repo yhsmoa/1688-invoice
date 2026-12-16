@@ -17,16 +17,16 @@ import { toKstDate } from './periodBucket';
 // 1) delivered  배송완료 후 입고 대기
 //      1688 배송완료 기록이 있고 입고가 목표에 못 미친 상품.
 //      경과일 = 배송완료로 처음 확인된 날부터 / 수량 = 목표 − 입고
-// 2) arrived    입고 후 출고 대기
-//      입고된 수량 중 아직 출고 확정(쉽먼트)되지 않은 것이 있는 상품.
-//      경과일 = 마지막 입고일부터 / 수량 = 입고 − 출고
+// 2) arrived    입고 후 작업 대기
+//      입고된 수량 중 아직 포장하지 않은 것이 있는 상품. (포장하면 출고 전이라도 뺀다)
+//      경과일 = 마지막 입고일부터 / 수량 = 입고 − 포장
 //      재고 보관(arrival_route = 'STOCK') 상품도 아직 위치에 배치하지 않은 수량은 여기에 센다.
-//      배치가 끝난 수량(꺼내서 박스에 담은 것 포함)은 오래 두는 것이 정상이라 빼고 stored 로 따로 센다.
+//      배치가 끝난 수량은 오래 두는 것이 정상이라 빼고 stored 로 따로 센다.
 //      배치 여부는 재고 화면 [작업중] 과 같은 DB 함수(ft_storage_pending_lines)로 정한다.
 //
 //   일부만 배치된 상품은 arrived 와 stored 에 수량이 나뉘어 들어간다.
 //   일부만 입고된 상품은 두 쪽에 다 나온다 (안 들어온 수량 / 들어온 수량이라 겹치지 않는다).
-//   출고 수량은 product_id 기준이다 (세트 구성품이 포장 행을 공유 — lib/confirmDone 과 동일).
+//   포장 수량은 product_id 기준이다 (세트 구성품이 포장 행을 공유 — lib/confirmDone 과 동일).
 //   경과일은 한국 날짜 차이다: 오늘 = 0일째, 어제 = 1일째.
 // ============================================================
 
@@ -36,8 +36,16 @@ export const AGING_USER_CODES: readonly string[] = ['BZ', 'BO', 'BR'];
 /** 이 일수부터는 'N일 이상' 한 칸으로 묶는다 */
 export const AGING_MAX_DAY = 14;
 
-/** 홈 표에서 이 일수부터 빨간색으로 표시한다 */
-export const AGING_ALERT_FROM_DAY = 4;
+// ── 홈 표의 색 — 일수 제목과 숫자에 같이 쓴다 ──
+/** 이 일수부터 노란색 (주의) */
+const AGING_WARN_FROM_DAY = 4;
+/** 이 일수부터 빨간색 (지연) */
+const AGING_ALERT_FROM_DAY = 5;
+
+export function agingTone(day: number): 'warn' | 'alert' | null {
+  if (day >= AGING_ALERT_FROM_DAY) return 'alert';
+  return day >= AGING_WARN_FROM_DAY ? 'warn' : null;
+}
 
 // ============================================================
 // 타입
@@ -95,7 +103,6 @@ export interface AgingFulfillmentRow {
   type: string;
   created_at: string;
   product_id: string | null;
-  shipment_id?: string | null;
 }
 
 /** ft_storage_pending_lines 의 입고 줄 — 보관 상품의 배치 계산용 */
@@ -165,11 +172,11 @@ export function classifyAging(
     }
   }
 
-  // ── 출고 확정 (product_id 기준) ──
-  const shippedQty = new Map<string, number>();
+  // ── 포장 (product_id 기준, 출고 전 · 후 모두) ──
+  const packedQty = new Map<string, number>();
   for (const r of outbound) {
-    if (r.type === 'PACKED' && r.shipment_id && r.product_id) {
-      sumInto(shippedQty, r.product_id, r.quantity ?? 0);
+    if (r.type === 'PACKED' && r.product_id) {
+      sumInto(packedQty, r.product_id, r.quantity ?? 0);
     }
   }
 
@@ -193,16 +200,16 @@ export function classifyAging(
       out.push({ itemId: item.id, kind: 'delivered', day: dayCell(deliveredIso, today), qty: target - arrived });
     }
 
-    // 2) 입고 후 출고 대기
-    const inHouse = arrived - (item.product_id ? shippedQty.get(item.product_id) ?? 0 : 0);
+    // 2) 입고 후 작업 대기 — 아직 포장하지 않은 수량
+    const unpacked = arrived - (item.product_id ? packedQty.get(item.product_id) ?? 0 : 0);
     const arrivalIso = lastArrivalAt.get(item.id);
-    if (inHouse > 0 && arrivalIso) {
+    if (unpacked > 0 && arrivalIso) {
       const day = dayCell(arrivalIso, today);
       const unplaced = item.arrival_route === 'STOCK' && item.product_id
-        ? Math.min(inHouse, Math.max(0, (arrivedQty.get(item.id) ?? 0) - (settledQty.get(item.product_id) ?? 0)))
-        : inHouse;
+        ? Math.min(unpacked, Math.max(0, (arrivedQty.get(item.id) ?? 0) - (settledQty.get(item.product_id) ?? 0)))
+        : unpacked;
       if (unplaced > 0) out.push({ itemId: item.id, kind: 'arrived', day, qty: unplaced });
-      if (inHouse > unplaced) out.push({ itemId: item.id, kind: 'stored', day, qty: inHouse - unplaced });
+      if (unpacked > unplaced) out.push({ itemId: item.id, kind: 'stored', day, qty: unpacked - unplaced });
     }
   }
 

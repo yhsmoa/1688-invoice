@@ -126,8 +126,20 @@
   color: #ccc;
 }
 
-/* ── 빨간색으로 강조하는 일수 (lib/orderAging AGING_ALERT_FROM_DAY 부터) ── */
+/* ── 일수별 색 — 제목(N일째)과 숫자 (기준: lib/orderAging agingTone) ── */
+.oa-table thead .oa-warn,
+.oa-warn .oa-items,
+.oa-warn .oa-qty {
+  color: #ca8a04;
+}
+
+.oa-table thead .oa-alert,
 .oa-alert .oa-items,
 .oa-alert .oa-qty {
   color: #dc2626;
+}
+
+.oa-table thead .oa-warn,
+.oa-table thead .oa-alert {
+  font-weight: 700;
 }

@@ -4,10 +4,10 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import {
-  AGING_ALERT_FROM_DAY,
   AGING_KINDS,
   AGING_MAX_DAY,
   agingLinkQuery,
+  agingTone,
   type AgingKind,
   type OrderAgingResponse,
   type UserAging,
@@ -16,7 +16,7 @@ import './OrderAgingBoard.css';
 
 // ============================================================
 // 홈 — 사업자별 경과일 표
-//   사업자마다 두 줄: 배송완료 후 N일째(입고 대기) / 입고 후 N일째(출고 대기)
+//   사업자마다 두 줄: 배송완료 후 N일째(입고 대기) / 입고 후 N일째(포장 · 배치 대기)
 //   칸: 상품 건수 (아래 작은 글씨는 수량) — 누르면 주문상태 V2 에서 그 상품만 보여 준다
 //   새 탭으로 연다 — 홈으로 돌아올 때마다 표를 다시 불러오지 않게
 //   집계 기준은 lib/orderAging.ts
@@ -25,6 +25,12 @@ import './OrderAgingBoard.css';
 const DAY_INDEXES = Array.from({ length: AGING_MAX_DAY + 1 }, (_, day) => day);
 
 type LoadState = 'loading' | 'error' | 'ready';
+
+/** 일수별 색 — oa-warn(노란색) / oa-alert(빨간색), 기준은 lib/orderAging agingTone */
+const toneClass = (day: number): string | undefined => {
+  const tone = agingTone(day);
+  return tone ? `oa-${tone}` : undefined;
+};
 
 const OrderAgingBoard: React.FC = () => {
   const { t } = useTranslation();
@@ -62,9 +68,8 @@ const OrderAgingBoard: React.FC = () => {
       {/* 첫 칸은 합계(day = null), 그다음부터 0일째 */}
       {[user[kind].total, ...user[kind].days].map((cell, i) => {
         const day = i === 0 ? null : i - 1;
-        const cellClass = day === null ? 'oa-total' : day >= AGING_ALERT_FROM_DAY ? 'oa-alert' : undefined;
         return (
-          <td key={i} className={cellClass}>
+          <td key={i} className={day === null ? 'oa-total' : toneClass(day)}>
             {cell.items === 0 ? (
               <span className="oa-zero">0</span>
             ) : (
@@ -111,7 +116,7 @@ const OrderAgingBoard: React.FC = () => {
                   <th className="oa-label" />
                   <th className="oa-total">{t('orderAging.total')}</th>
                   {DAY_INDEXES.map((day) => (
-                    <th key={day}>
+                    <th key={day} className={toneClass(day)}>
                       {t(day === AGING_MAX_DAY ? 'orderAging.dayOver' : 'orderAging.day', { day })}
                     </th>
                   ))}

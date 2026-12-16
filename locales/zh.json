@@ -11,7 +11,7 @@
     "delivered": "签收后",
     "deliveredHint": "1688 已签收但尚未全部入库的商品",
     "arrived": "入库后",
-    "arrivedHint": "已入库但尚未出库的商品（按最后入库日，不含已上架库存）",
+    "arrivedHint": "已入库但尚未包装、也未上架的商品（按最后入库日）",
     "stored": "已上架库存 {{items}}件（{{qty}}个）不计入入库后一行"
   },
   "menu": {
