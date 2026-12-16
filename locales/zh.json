@@ -548,6 +548,7 @@
       "progress": "进行",
       "work": "作业",
       "arrival": "入库",
+      "shelf": "上架",
       "packed": "包装",
       "cancel": "取消",
       "export": "出库",

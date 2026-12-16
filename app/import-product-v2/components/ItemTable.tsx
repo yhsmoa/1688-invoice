@@ -40,6 +40,10 @@ export interface ItemTableProps {
   exportMap: Map<string, number>;
   /** item_id → 출고완료PACKED(shipment_id NOT NULL) quantity 합계 — 진행 공식용 */
   shippedItemMap: Map<string, number>;
+  /** product_id → 배치 수량 (지금 재고 선반에 있는 수량) */
+  shelfMap: Map<string, number>;
+  /** 배치 열을 보일지 — 보관(S) 상품이 있는 사업자에서만 (입고와 포장 사이) */
+  showShelf: boolean;
   /** Storage 에 PDF 가 존재하는 personal_order_no Set — P 배지 '운송장 출력' 조건부 표시용 */
   invoicePdfSet: Set<string>;
   /** personal_order_no → 출력된 item_id Set — 재출력 가능 여부 판정용
@@ -60,7 +64,7 @@ export interface ItemTableProps {
   onFinishCategoryEdit: () => void;
 }
 
-/** 열 수 — 기본 13, compact(비용 열 없음) 12 */
+/** 열 수 — 기본 13, compact(비용 열 없음) 12. 배치 열이 보이면 +1 */
 const COLUMN_COUNT = 13;
 const COLUMN_COUNT_COMPACT = 12;
 
@@ -83,6 +87,8 @@ const ItemTable: React.FC<ItemTableProps> = ({
   shipmentMap,
   exportMap,
   shippedItemMap,
+  shelfMap,
+  showShelf,
   invoicePdfSet,
   printedItemIdsMap,
   onSelectAll,
@@ -100,7 +106,7 @@ const ItemTable: React.FC<ItemTableProps> = ({
   onFinishCategoryEdit,
 }) => {
   const { t } = useTranslation();
-  const columnCount = compact ? COLUMN_COUNT_COMPACT : COLUMN_COUNT;
+  const columnCount = (compact ? COLUMN_COUNT_COMPACT : COLUMN_COUNT) + (showShelf ? 1 : 0);
 
   // ============================================================
   // 세트 그룹 판정 — 단일 키 함수(getSetGroupKey) 기반
@@ -180,6 +186,7 @@ const ItemTable: React.FC<ItemTableProps> = ({
             <th>{t('importProduct.table.progress')}</th>
             <th className="v2-work-cell">{t('importProductV2.table.work')}</th>
             <th>{t('importProductV2.table.arrival')}</th>
+            {showShelf && <th>{t('importProductV2.table.shelf')}</th>}
             <th>{t('importProductV2.table.packed')}</th>
             <th>{t('importProduct.table.cancel')}</th>
             <th>{t('importProduct.table.export')}</th>
@@ -222,6 +229,8 @@ const ItemTable: React.FC<ItemTableProps> = ({
                 returnQty={returnMap.get(item.id) ?? 0}
                 shippedItemQty={shippedItemMap.get(item.id) ?? 0}
                 shipmentQty={exportMap.get(item.product_id ?? '') ?? 0}
+                shelfQty={shelfMap.get(item.product_id ?? '') ?? 0}
+                showShelf={showShelf}
                 hasInvoicePdf={
                   !!item.personal_order_no && invoicePdfSet.has(item.personal_order_no)
                 }

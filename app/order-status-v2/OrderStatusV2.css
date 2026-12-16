@@ -985,6 +985,10 @@
   background-color: #fff7ed;  /* 연한 주황 */
 }
 
+.order-status-v2-table td.os-v2-cell-shelf {
+  background-color: #eef2ff;  /* 연한 남색 — 재고 선반 */
+}
+
 .order-status-v2-table td.os-v2-cell-packed {
   background-color: #ecfdf5;  /* 연한 초록 */
 }
@@ -1181,6 +1185,19 @@
 .os-v2-badge-packed {
   background-color: #a5d6a7;
   color: #333;
+}
+
+/* 배치 기록 (재고 원장) */
+.os-v2-badge-shelf {
+  background-color: #c5cae9;
+  color: #333;
+}
+
+/* 배치 기록의 위치 코드 — 유형 배지 아래 작은 글씨 */
+.os-v2-log-shelf-loc {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #888;
 }
 
 .os-v2-badge-cancel {

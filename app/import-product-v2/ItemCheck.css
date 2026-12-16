@@ -1062,7 +1062,7 @@
   text-align: center;
 }
 
-/* 진행, 작업, 입고, 포장, 취소, 출고 열 너비 조정 (13열 기준) */
+/* 진행, 작업, 입고, (배치), 포장, 취소, 출고 열 너비 조정 (13열 기준 — 배치 열이 보이면 14열) */
 .v2-item-table th:nth-child(8),
 .v2-item-table td:nth-child(8),
 .v2-item-table th:nth-child(9),
@@ -1074,7 +1074,9 @@
 .v2-item-table th:nth-child(12),
 .v2-item-table td:nth-child(12),
 .v2-item-table th:nth-child(13),
-.v2-item-table td:nth-child(13) {
+.v2-item-table td:nth-child(13),
+.v2-item-table th:nth-child(14),
+.v2-item-table td:nth-child(14) {
   width: 46px;
   text-align: center;
   padding: 0 !important;
@@ -1406,6 +1408,19 @@
 .v2-import-qty {
   background-color: #ffcc80;
   color: #333;
+}
+
+/* 배치 기록 (처리 로그) - 연한 남색 배경 */
+.v2-shelf-qty {
+  background-color: #c5cae9;
+  color: #333;
+}
+
+/* 배치 기록의 위치 코드 — 유형 배지 아래 작은 글씨 */
+.v2-log-shelf-loc {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #888;
 }
 
 /* 포장 - 연한 보라색 배경 */

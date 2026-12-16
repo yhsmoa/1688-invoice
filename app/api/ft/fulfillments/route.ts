@@ -433,6 +433,8 @@ export async function POST(request: NextRequest) {
     //   · product_ids + user_id 제공 시 → product_id IN (product_ids) AND user_id = user_id
     //     (purchase-agent 패턴 — 동일 product_id 공유 행의 이력 누락 방지)
     //   · 미제공 시 → 기존 order_item_id 기준 (backward compat: export-product-v2 등)
+    // shelf (배치 = 지금 재고 선반에 있는 수량): product_ids + user_id 제공 시 상품별 합, 아니면 빈 배열
+    //   (supabase/perf/002_lookup_shelf.sql — 재고 원장 ft_storage_movements 의 합)
     if (order_item_ids && Array.isArray(order_item_ids)) {
       try {
         const orderItemIds = (order_item_ids as unknown[]).filter((v): v is string => typeof v === 'string' && v.length > 0);
@@ -456,10 +458,10 @@ export async function POST(request: NextRequest) {
         });
         if (error) throw error;
 
-        const result = (data ?? {}) as { inbound?: unknown[]; outbound?: unknown[] };
+        const result = (data ?? {}) as { inbound?: unknown[]; outbound?: unknown[]; shelf?: unknown[] };
         const allData = [...(result.inbound ?? []), ...(result.outbound ?? [])];
 
-        return jsonResponse(request, { success: true, data: allData });
+        return jsonResponse(request, { success: true, data: allData, shelf: result.shelf ?? [] });
       } catch (queryError) {
         console.error('ft_fulfillments POST 조회 오류:', queryError);
         return NextResponse.json(

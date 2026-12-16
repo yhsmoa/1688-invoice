@@ -2,15 +2,23 @@
 
 import React, { useMemo, useCallback, useState } from 'react';
 import type { FtOrderItem, FulfillmentRow } from '../hooks/useFtData';
+import type { LedgerRow } from '../../storage/types';
+import { SHELF_LOG_LABEL, signedQty, useShelfLedger } from '../../storage/hooks/useShelfLedger';
 
 // ============================================================
 // FulfillmentLogModal — 상품명 클릭 시 오른쪽 슬라이드 모달
 // ft_fulfillments 처리 로그를 시간순으로 표시 + 삭제 기능
+// 보관(S) 상품은 배치 기록(재고 원장)도 같은 표에 시간순으로 섞어 보여 준다 — [배치] 열의 수량이 어떻게 생겼는지.
+//   배치 기록은 여기서 지울 수 없다 (재고 화면에서 조정한다).
 // ============================================================
 
 interface FulfillmentLogModalProps {
   isOpen: boolean;
   item: FtOrderItem | null;
+  /** 지금 고른 사업자 — 배치 기록(재고 원장) 조회용 */
+  userId: string;
+  /** 이 상품의 [배치] 열 수량 (지금 재고 선반에 있는 수량) */
+  shelfQty: number;
   rawFulfillments: FulfillmentRow[];
   onClose: () => void;
   onDelete: (fulfillmentId: string) => Promise<void>;
@@ -37,6 +45,19 @@ const TYPE_BADGE_CLASS: Record<string, string> = {
   SHIPMENT: 'v2-export-qty',
 };
 
+/** 로그 한 줄 — 입출고 기록(log) 또는 배치 기록(shelf) */
+type TimelineEntry = { at: string; log?: FulfillmentRow; shelf?: LedgerRow };
+
+/** 로그 시각 표시 */
+const formatLogTime = (at: string): string =>
+  new Date(at).toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 /** type → 철회/삭제 액션 라벨 (cancel-like 두 type 은 '철회', 기타는 '삭제') */
 const TYPE_DELETE_LABEL: Record<string, string> = {
   CANCEL: '주문 취소 철회',
@@ -46,6 +67,8 @@ const TYPE_DELETE_LABEL: Record<string, string> = {
 const FulfillmentLogModal: React.FC<FulfillmentLogModalProps> = ({
   isOpen,
   item,
+  userId,
+  shelfQty,
   rawFulfillments,
   onClose,
   onDelete,
@@ -71,6 +94,25 @@ const FulfillmentLogModal: React.FC<FulfillmentLogModalProps> = ({
       })
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   }, [item, rawFulfillments]);
+
+  // ── 배치 기록 (재고 원장) — 보관(S) 상품이거나 선반에 수량이 있을 때만 읽는다 ──
+  //   rawFulfillments 가 바뀌면(기록 철회 뒤 재조회) 다시 읽는다 — 포장 철회는 선반으로 복귀 기록을 남긴다
+  const shelfLogs = useShelfLedger(
+    userId,
+    item?.product_id,
+    isOpen && !!item && (item.arrival_route === 'STOCK' || shelfQty !== 0),
+    rawFulfillments
+  );
+
+  // ── 처리 로그 + 배치 기록을 시간순으로 한 줄씩 ──
+  const timeline = useMemo<TimelineEntry[]>(
+    () =>
+      [
+        ...logs.map((log): TimelineEntry => ({ at: log.created_at, log })),
+        ...shelfLogs.map((shelf): TimelineEntry => ({ at: shelf.created_at, shelf })),
+      ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
+    [logs, shelfLogs]
+  );
 
   // ── 삭제 핸들러 ──
   // CANCEL/RETURN 타입: ft_cancel_details 연동 삭제 + ft_order_items status 복구 포함
@@ -122,7 +164,7 @@ const FulfillmentLogModal: React.FC<FulfillmentLogModalProps> = ({
 
         {/* ── 로그 테이블 ── */}
         <div className="v2-drawer-content">
-          {logs.length === 0 ? (
+          {timeline.length === 0 ? (
             <div style={{ textAlign: 'center', padding: 40, color: '#999', fontSize: 14 }}>
               처리 로그가 없습니다.
             </div>
@@ -138,45 +180,49 @@ const FulfillmentLogModal: React.FC<FulfillmentLogModalProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {logs.map((log) => (
-                  <tr key={log.id}>
-                    {/* 유형 배지 */}
-                    <td>
-                      <span className={`v2-qty-badge ${TYPE_BADGE_CLASS[log.type] || ''}`}>
-                        {TYPE_LABEL[log.type] || log.type}
-                      </span>
-                    </td>
-                    {/* 수량 — 가운데 정렬 */}
-                    <td style={{ textAlign: 'center' }}>
-                      {log.quantity}
-                    </td>
-                    {/* 작업자 */}
-                    <td>
-                      {log.operator_name || '-'}
-                    </td>
-                    {/* 시간 */}
-                    <td style={{ color: '#555', whiteSpace: 'nowrap' }}>
-                      {new Date(log.created_at).toLocaleString('ko-KR', {
-                        year: 'numeric',
-                        month: '2-digit',
-                        day: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </td>
-                    {/* 🗑️ 삭제 버튼 (CANCEL/RETURN: 철회, 기타: 단순 삭제) */}
-                    <td style={{ textAlign: 'center' }}>
-                      <button
-                        className="v2-log-delete-btn"
-                        onClick={() => handleDelete(log.id, log.type)}
-                        disabled={deletingId === log.id}
-                        title={TYPE_DELETE_LABEL[log.type] || '삭제'}
-                      >
-                        {deletingId === log.id ? '...' : '🗑️'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {timeline.map(({ log, shelf }) =>
+                  shelf ? (
+                    // ── 배치 기록 (재고 원장) — 수량은 선반 수량의 증감, 위치는 유형 아래 작은 글씨 ──
+                    <tr key={`shelf-${shelf.id}`}>
+                      <td>
+                        <span className="v2-qty-badge v2-shelf-qty">
+                          {SHELF_LOG_LABEL[shelf.kind] || shelf.kind}
+                        </span>
+                        <div className="v2-log-shelf-loc">{shelf.location_code}</div>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{signedQty(shelf.delta)}</td>
+                      <td>{shelf.operator_name || '-'}</td>
+                      <td style={{ color: '#555', whiteSpace: 'nowrap' }}>{formatLogTime(shelf.created_at)}</td>
+                      <td />
+                    </tr>
+                  ) : log ? (
+                    <tr key={log.id}>
+                      {/* 유형 배지 */}
+                      <td>
+                        <span className={`v2-qty-badge ${TYPE_BADGE_CLASS[log.type] || ''}`}>
+                          {TYPE_LABEL[log.type] || log.type}
+                        </span>
+                      </td>
+                      {/* 수량 — 가운데 정렬 */}
+                      <td style={{ textAlign: 'center' }}>{log.quantity}</td>
+                      {/* 작업자 */}
+                      <td>{log.operator_name || '-'}</td>
+                      {/* 시간 */}
+                      <td style={{ color: '#555', whiteSpace: 'nowrap' }}>{formatLogTime(log.created_at)}</td>
+                      {/* 🗑️ 삭제 버튼 (CANCEL/RETURN: 철회, 기타: 단순 삭제) */}
+                      <td style={{ textAlign: 'center' }}>
+                        <button
+                          className="v2-log-delete-btn"
+                          onClick={() => handleDelete(log.id, log.type)}
+                          disabled={deletingId === log.id}
+                          title={TYPE_DELETE_LABEL[log.type] || '삭제'}
+                        >
+                          {deletingId === log.id ? '...' : '🗑️'}
+                        </button>
+                      </td>
+                    </tr>
+                  ) : null
+                )}
               </tbody>
             </table>
           )}

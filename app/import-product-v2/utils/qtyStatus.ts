@@ -1,5 +1,5 @@
 // ============================================================
-// 수량 칸(진행·입고·포장·취소·출고) 색 판정 — 상품입고 V2 테이블
+// 수량 칸(진행·입고·배치·포장·취소·출고) 색 판정 — 상품입고 V2 테이블
 //
 // 한 행의 상태를 "지금 어느 단계가 남았나" 로 읽는다.
 //   주황(pending) = 아직 남은 단계      초록(done) = 그 단계는 끝남
@@ -16,6 +16,8 @@
 // 칸별 규칙 (위에서 아래로 첫 번째로 맞는 것)
 //   진행  0 이하 → none · arrivalDone(더 들어올 게 없음) → none(빈 칸) · 그 외(더 들어올 게 있음) → pending
 //   입고  0 → none · arrivalDone(더 들어올 게 없음) → idle · 그 외(더 들어올 게 있음) → done
+//   배치  0 → none · 그 외 → idle (선반에 보관 중 — 발주가 올 때까지 이 칸에서 할 일은 없다)
+//         값 = 지금 재고 선반에 있는 수량 (보관(S) 상품만). 꺼내 담으면 줄고 포장이 그만큼 는다
 //   포장  0 → none · allDone → idle · packed ≥ inHand → done · 그 외 → pending
 //   취소  0 → none · 그 외 → cancel (allDone 이어도 빨강 — 이력 정보)
 //   출고  0 → none · allDone → idle · shipped ≥ inHand → done · 그 외(출고 남음) → pending
@@ -54,11 +56,14 @@ export interface QtyStatusInput {
   shippedItemQty: number;
   /** PACKED + shipment_id (product 기준) — 출고 칸 표시값 */
   shipmentDisplayQty: number;
+  /** 지금 재고 선반에 있는 수량 (product 기준) — 배치 칸 표시값 */
+  shelfQty: number;
 }
 
 export interface QtyStatus {
   progress: QtyCell;
   arrival: QtyCell;
+  shelf: QtyCell;
   packed: QtyCell;
   cancel: QtyCell;
   ship: QtyCell;
@@ -80,6 +85,10 @@ export function resolveQtyStatus(q: QtyStatusInput): QtyStatus {
     arrival: {
       value: q.arrivalQty,
       tone: q.arrivalQty <= 0 ? 'none' : arrivalDone ? 'idle' : 'done',
+    },
+    shelf: {
+      value: q.shelfQty,
+      tone: q.shelfQty === 0 ? 'none' : 'idle',
     },
     packed: {
       value: q.packedQty,

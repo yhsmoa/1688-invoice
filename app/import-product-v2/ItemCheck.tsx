@@ -161,7 +161,13 @@ const ItemCheck: React.FC<ItemCheckProps> = ({ variant = 'v2' }) => {
   // 4-1) ft_fulfillments ARRIVAL/PACKED/CANCEL/SHIPMENT 합계
   //      activeItems 변경 시 자동 fetch (1회 요청, 타입별 집계)
   // ============================================================
-  const { arrivalMap, packedMap, cancelMap, returnMap, shipmentMap, exportMap, shippedItemMap, rawFulfillments, refreshFulfillments } = useFtFulfillmentSummary(activeItems, selectedUserId);
+  const { arrivalMap, packedMap, cancelMap, returnMap, shipmentMap, exportMap, shippedItemMap, shelfMap, rawFulfillments, refreshFulfillments } = useFtFulfillmentSummary(activeItems, selectedUserId);
+
+  // ── [배치] 열 — 보관(S) 상품이 있는 사업자에서만 보인다 (배치 = 지금 재고 선반에 있는 수량) ──
+  const showShelf = useMemo(
+    () => shelfMap.size > 0 || activeItems.some((i) => i.arrival_route === 'STOCK'),
+    [activeItems, shelfMap]
+  );
 
   // ============================================================
   // 4-2) 보드 조각 — 현재 페이지 행을 보드로 다시 묶음 → [그룹별로 보기] 테이블 분할용
@@ -1012,6 +1018,8 @@ const ItemCheck: React.FC<ItemCheckProps> = ({ variant = 'v2' }) => {
     shipmentMap,
     exportMap,
     shippedItemMap,
+    shelfMap,
+    showShelf,
     invoicePdfSet,
     printedItemIdsMap,
     onSelectAll: handleSelectAll,
@@ -1341,6 +1349,8 @@ const ItemCheck: React.FC<ItemCheckProps> = ({ variant = 'v2' }) => {
       <FulfillmentLogModal
         isOpen={logModalItem !== null}
         item={logModalItem}
+        userId={selectedUserId}
+        shelfQty={shelfMap.get(logModalItem?.product_id ?? '') ?? 0}
         rawFulfillments={rawFulfillments}
         onClose={handleLogModalClose}
         onDelete={handleFulfillmentDelete}

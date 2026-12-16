@@ -53,6 +53,10 @@ interface ItemTableRowProps {
   shippedItemQty: number;
   /** product_id 기준 출고 합계 (출고 컬럼 표시용) */
   shipmentQty: number;
+  /** product_id 기준 배치 수량 — 지금 재고 선반에 있는 수량 (배치 컬럼 표시용) */
+  shelfQty: number;
+  /** 배치 열을 보일지 — 보관(S) 상품이 있는 사업자에서만 */
+  showShelf: boolean;
   /** Storage 에 해당 personal_order_no.pdf 존재 여부 — P 배지 '운송장 출력' 조건 */
   hasInvoicePdf: boolean;
   /** 운송장 출력 가능 여부 — false 면 동일 송장 다른 조합으로 이미 출력됨 (차단) */
@@ -97,6 +101,8 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
   returnQty,
   shippedItemQty,
   shipmentQty,
+  shelfQty,
+  showShelf,
   hasInvoicePdf,
   isInvoicePrintable,
   onSelectRow,
@@ -125,6 +131,7 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
     returnQty,
     shippedItemQty,
     shipmentDisplayQty: shipmentQty,
+    shelfQty,
   });
 
   // 입고 열에 표시할 값: 수정값 > 0이면 수정값, 아니면 빈칸
@@ -167,8 +174,8 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
     isSetProduct && notePos ? `v2-set-pos-${notePos}` : '',
     ...stateClasses,
   ].filter(Boolean).join(' ');
-  // 비고 행: [체크박스+이미지] 빈 칸 2 · [글번호+상품명+주문옵션] 3 · 나머지 수량 열 (비용 열은 compact 에서 없음)
-  const noteTailSpan = compact ? 7 : 8;
+  // 비고 행: [체크박스+이미지] 빈 칸 2 · [글번호+상품명+주문옵션] 3 · 나머지 수량 열 (비용 열은 compact 에서 없음, 배치 열이 보이면 +1)
+  const noteTailSpan = (compact ? 7 : 8) + (showShelf ? 1 : 0);
 
   // 세트 묶음선·배지 색은 CSS 한 가지(주황) — 그룹별 색 순환 없음
 
@@ -360,6 +367,13 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
       <td className="v2-qty-cell">
         <QtyBadge cell={qty.arrival} />
       </td>
+
+      {/* 배치 — 지금 재고 선반에 있는 수량 (보관(S) 상품이 있는 사업자에서만 열이 보인다) */}
+      {showShelf && (
+        <td className="v2-qty-cell">
+          <QtyBadge cell={qty.shelf} />
+        </td>
+      )}
 
       {/* 포장 — PACKED 합계 (손에 있는 수량을 다 포장하면 초록) */}
       <td className="v2-qty-cell">

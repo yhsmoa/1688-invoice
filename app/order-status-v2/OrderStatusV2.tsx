@@ -76,9 +76,17 @@ const OrderStatusV2: React.FC = () => {
     returnMap,
     exportMap,
     shippedItemMap,
+    shelfMap,
     rawFulfillments,
     refreshFulfillments,
   } = useFtFulfillmentSummary(items, selectedUserId);
+
+  // ── [배치] 열 — 보관(S) 상품이 있는 사업자에서만 보인다 (그 밖의 사업자는 늘 빈 열이라 뺀다) ──
+  //   배치 = 지금 재고 선반에 있는 수량. 입고 → 배치 → 포장 → 출고 순서라 입고와 포장 사이에 둔다
+  const showShelf = useMemo(
+    () => shelfMap.size > 0 || items.some((i) => i.arrival_route === 'STOCK'),
+    [items, shelfMap]
+  );
 
   // 배송 상태 (im_1688_orders_delivery_status)
   const { statusMap: deliveryStatusMap, reload: reloadDeliveryStatus } = use1688DeliveryStatus(items);
@@ -640,8 +648,8 @@ const OrderStatusV2: React.FC = () => {
     [items, selectedRows]
   );
 
-  // ── 테이블 총 colSpan (14열: 기존 12 + 비고 KR + 비고 CN) ──
-  const TOTAL_COLS = 14;
+  // ── 테이블 총 colSpan (14열: 기존 12 + 비고 KR + 비고 CN, 배치 열이 보이면 +1) ──
+  const TOTAL_COLS = showShelf ? 15 : 14;
 
   // ============================================================
   // 렌더링
@@ -822,6 +830,7 @@ const OrderStatusV2: React.FC = () => {
                     <th className="os-v2-col-num">개수</th>
                     <th className="os-v2-col-num">진행</th>
                     <th className="os-v2-col-num">입고</th>
+                    {showShelf && <th className="os-v2-col-num">배치</th>}
                     <th className="os-v2-col-num">포장</th>
                     <th className="os-v2-col-num">취소</th>
                     <th className="os-v2-col-num">출고</th>
@@ -851,6 +860,7 @@ const OrderStatusV2: React.FC = () => {
                       const returnQty = returnMap.get(item.id) ?? 0;
                       const shippedItemQty = shippedItemMap.get(item.id) ?? 0;
                       const shipmentQty = exportMap.get(item.product_id ?? '') ?? 0;
+                      const shelfQty = shelfMap.get(item.product_id ?? '') ?? 0;
                       // 진행 = order_qty - 취소(order_item_id) - 반품(order_item_id) - 출고완료PACKED(product_id)
                       const progressQty =
                         (item.order_qty ?? 0) - cancelQty - returnQty - shipmentQty;
@@ -936,6 +946,11 @@ const OrderStatusV2: React.FC = () => {
                           <td className="os-v2-col-num os-v2-cell-arrival">
                             {arrivalQty > 0 ? arrivalQty : ''}
                           </td>
+                          {showShelf && (
+                            <td className="os-v2-col-num os-v2-cell-shelf">
+                              {shelfQty !== 0 ? shelfQty : ''}
+                            </td>
+                          )}
                           <td className="os-v2-col-num os-v2-cell-packed">
                             {packedQty > 0 ? packedQty : ''}
                           </td>
@@ -1109,6 +1124,8 @@ const OrderStatusV2: React.FC = () => {
       <FulfillmentLogModal
         isOpen={logModalItem !== null}
         item={logModalItem}
+        userId={selectedUserId}
+        shelfQty={shelfMap.get(logModalItem?.product_id ?? '') ?? 0}
         rawFulfillments={rawFulfillments}
         onClose={handleLogModalClose}
         onDelete={handleFulfillmentDelete}

@@ -137,6 +137,7 @@ export function useFtOrderItems() {
 //
 // returnMap, shippedItemMap 신규 — 진행 공식 갱신용:
 //   진행 = order_qty - CANCEL - RETURN - 출고완료PACKED (raw)
+// shelfMap — [배치] 열: 지금 재고 선반에 있는 수량 (supabase/perf/002_lookup_shelf.sql)
 // ============================================================
 type FulfillmentMaps = {
   arrivalMap: Map<string, number>;
@@ -148,6 +149,8 @@ type FulfillmentMaps = {
   exportMap: Map<string, number>;
   /** PACKED + shipment_id NOT NULL → order_item_id 기준 (진행 공식용) */
   shippedItemMap: Map<string, number>;
+  /** 배치 = 지금 재고 선반에 있는 수량 → product_id 기준 (보관(S) 상품만 값이 있다) */
+  shelfMap: Map<string, number>;
   rawFulfillments: FulfillmentRow[];
 };
 
@@ -159,6 +162,7 @@ const EMPTY_MAPS: FulfillmentMaps = {
   shipmentMap: new Map(),
   exportMap: new Map(),
   shippedItemMap: new Map(),
+  shelfMap: new Map(),
   rawFulfillments: [],
 };
 
@@ -234,6 +238,12 @@ export function useFtFulfillmentSummary(items: FtOrderItem[], userId: string) {
             }
           }
 
+          // 배치 = 지금 재고 선반에 있는 수량 (product_id 기준 — 재고 원장의 합, 보관(S) 상품만 값이 있다)
+          const shelf = new Map<string, number>();
+          for (const s of (json.shelf ?? []) as { product_id: string; qty: number }[]) {
+            shelf.set(s.product_id, s.qty);
+          }
+
           setMaps({
             arrivalMap: arrival,
             packedMap: packed,
@@ -242,6 +252,7 @@ export function useFtFulfillmentSummary(items: FtOrderItem[], userId: string) {
             shipmentMap: shipment,
             exportMap,
             shippedItemMap: shippedItem,
+            shelfMap: shelf,
             rawFulfillments: json.data as FulfillmentRow[],
           });
         }
