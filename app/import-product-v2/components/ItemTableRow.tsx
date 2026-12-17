@@ -368,11 +368,6 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
         <QtyBadge cell={qty.arrival} />
       </td>
 
-      {/* 포장 — PACKED 합계 (손에 있는 수량을 다 포장하면 초록) */}
-      <td className="v2-qty-cell">
-        <QtyBadge cell={qty.packed} />
-      </td>
-
       {/* 취소 — CANCEL + RETURN 합산 (항상 빨강) */}
       <td className="v2-qty-cell">
         <QtyBadge cell={qty.cancel} />
@@ -384,6 +379,11 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
           <QtyBadge cell={qty.shelf} />
         </td>
       )}
+
+      {/* 포장 — PACKED 합계 (손에 있는 수량을 다 포장하면 초록) */}
+      <td className="v2-qty-cell">
+        <QtyBadge cell={qty.packed} />
+      </td>
 
       {/* 출고 — 출고완료 합계 (출고가 남았으면 주황, 끝나면 회색) */}
       <td className="v2-qty-cell">

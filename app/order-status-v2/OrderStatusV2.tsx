@@ -82,7 +82,7 @@ const OrderStatusV2: React.FC = () => {
   } = useFtFulfillmentSummary(items, selectedUserId);
 
   // ── [배치] 열 — 보관(S) 상품이 있는 사업자에서만 보인다 (그 밖의 사업자는 늘 빈 열이라 뺀다) ──
-  //   배치 = 지금 재고 선반에 있는 수량. 배치 · 출고가 마지막 단계라 출고 바로 왼쪽에 둔다 (진행 → 입고 → 포장 → 취소 → 배치 → 출고)
+  //   배치 = 지금 재고 선반에 있는 수량. 열 순서는 실제 흐름 그대로 — 진행 → 입고 → 취소 → 배치 → 포장(박스에 담음) → 출고
   const showShelf = useMemo(
     () => shelfMap.size > 0 || items.some((i) => i.arrival_route === 'STOCK'),
     [items, shelfMap]
@@ -830,9 +830,9 @@ const OrderStatusV2: React.FC = () => {
                     <th className="os-v2-col-num">개수</th>
                     <th className="os-v2-col-num">진행</th>
                     <th className="os-v2-col-num">입고</th>
-                    <th className="os-v2-col-num">포장</th>
                     <th className="os-v2-col-num">취소</th>
                     {showShelf && <th className="os-v2-col-num">배치</th>}
+                    <th className="os-v2-col-num">포장</th>
                     <th className="os-v2-col-num">출고</th>
                     <th className="os-v2-col-type">타입</th>
                     <th className="os-v2-col-delivery">배송</th>
@@ -946,9 +946,6 @@ const OrderStatusV2: React.FC = () => {
                           <td className="os-v2-col-num os-v2-cell-arrival">
                             {arrivalQty > 0 ? arrivalQty : ''}
                           </td>
-                          <td className="os-v2-col-num os-v2-cell-packed">
-                            {packedQty > 0 ? packedQty : ''}
-                          </td>
                           <td className="os-v2-col-num os-v2-cell-cancel">
                             {cancelDisplayQty > 0 ? cancelDisplayQty : ''}
                           </td>
@@ -957,6 +954,9 @@ const OrderStatusV2: React.FC = () => {
                               {shelfQty !== 0 ? shelfQty : ''}
                             </td>
                           )}
+                          <td className="os-v2-col-num os-v2-cell-packed">
+                            {packedQty > 0 ? packedQty : ''}
+                          </td>
                           <td className="os-v2-col-num os-v2-cell-shipment">
                             {shipmentQty > 0 ? shipmentQty : ''}
                           </td>

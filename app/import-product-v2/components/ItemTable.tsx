@@ -42,7 +42,7 @@ export interface ItemTableProps {
   shippedItemMap: Map<string, number>;
   /** product_id → 배치 수량 (지금 재고 선반에 있는 수량) */
   shelfMap: Map<string, number>;
-  /** 배치 열을 보일지 — 보관(S) 상품이 있는 사업자에서만 (출고 바로 왼쪽) */
+  /** 배치 열을 보일지 — 보관(S) 상품이 있는 사업자에서만 (포장 바로 왼쪽) */
   showShelf: boolean;
   /** Storage 에 PDF 가 존재하는 personal_order_no Set — P 배지 '운송장 출력' 조건부 표시용 */
   invoicePdfSet: Set<string>;
@@ -186,9 +186,9 @@ const ItemTable: React.FC<ItemTableProps> = ({
             <th>{t('importProduct.table.progress')}</th>
             <th className="v2-work-cell">{t('importProductV2.table.work')}</th>
             <th>{t('importProductV2.table.arrival')}</th>
-            <th>{t('importProductV2.table.packed')}</th>
             <th>{t('importProduct.table.cancel')}</th>
             {showShelf && <th>{t('importProductV2.table.shelf')}</th>}
+            <th>{t('importProductV2.table.packed')}</th>
             <th>{t('importProduct.table.export')}</th>
           </tr>
         </thead>

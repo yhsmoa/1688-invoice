@@ -1062,7 +1062,7 @@
   text-align: center;
 }
 
-/* 진행, 작업, 입고, 포장, 취소, (배치), 출고 열 너비 조정 (13열 기준 — 배치 열이 보이면 14열) */
+/* 진행, 작업, 입고, 취소, (배치), 포장, 출고 열 너비 조정 (13열 기준 — 배치 열이 보이면 14열) */
 .v2-item-table th:nth-child(8),
 .v2-item-table td:nth-child(8),
 .v2-item-table th:nth-child(9),
