@@ -156,3 +156,24 @@
   transition: background-color 0.15s, transform 0.15s;
 }
 .mobile-shortcut-btn:hover { background: #27272a; transform: translateY(-1px); }
+
+/* ── 로그아웃 버튼 (언어 선택 오른쪽) ── */
+.logout-btn {
+  font-family: inherit;
+  height: 36px;
+  padding: 0 14px;
+  background: #ffffff;
+  color: #52525b;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.logout-btn:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}

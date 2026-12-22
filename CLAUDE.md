@@ -91,6 +91,10 @@ Save APIs typically do: **delete existing rows for a scope → insert new rows**
 
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` (with `\n` escapes). Absent values cause startup-time errors in `lib/supabase.ts`.
 
+Login (required in production): `SESSION_SECRET` (32+ chars) signs the login cookie (`lib/session.ts`). Without it nobody can log in and every page/API stays blocked.
+
+**Access control** (`middleware.ts`): every page and every `/api/*` is blocked by default. Staff log in at `/login` with their 8-digit employee code (`invoiceManager_employees.code`, `status='WORKING'`). New API routes are login-protected automatically; only add a path to the lists in `middleware.ts` when it must be reachable without login (`PUBLIC_API`), by another server with `x-service-key` = `WOW_SERVICE_KEY` (`SERVICE_API`, currently the rocket server's read of `/api/ft/storage/wow*`), or by staff without the HR unlock (`HR_OPEN_TO_STAFF`). Everything else under `/api/hr/` also needs the `inv_hr` cookie issued by `/api/hr/verify-access`.
+
 Optional (only for the mobile wow box split, `lib/rocketWow.ts`): `ROCKET_URL` (immongRK_scan server address), `WOW_SERVICE_KEY` (shared key, 32+ chars, same value as the rocket server's env of the same name). When either is absent the split request is refused with a settings error; nothing else is affected.
 
 ## From `.cursor/rules/cursor-main-rule.mdc`

@@ -1,4 +1,14 @@
 {
+  "login": {
+    "desc": "请输入8位员工代码",
+    "submit": "登录",
+    "submitting": "确认中...",
+    "logout": "退出登录",
+    "errInvalid": "代码不正确。",
+    "errLocked": "错误次数过多，请10分钟后再试。",
+    "errConfig": "服务器未配置登录，请联系管理员。",
+    "errServer": "服务器出错，请稍后再试。"
+  },
   "orderAging": {
     "loading": "正在加载天数…",
     "error": "天数加载失败，请刷新页面。",

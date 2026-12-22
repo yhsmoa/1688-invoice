@@ -1,0 +1,112 @@
+'use client';
+
+import React, { useCallback, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../contexts/LanguageContext';
+import './Login.css';
+
+// ============================================================
+// /login — 직원 코드(8자리) 로그인
+//
+//   이 사이트의 모든 화면·API 는 로그인해야 열린다 (middleware.ts).
+//   코드는 출퇴근·잠금 해제에 쓰는 것과 같은 직원 코드 — /api/auth/login 이 확인하고
+//   HttpOnly 쿠키를 심는다. 로그인 뒤에는 원래 가려던 주소(next=)로 돌아간다.
+// ============================================================
+
+const CODE_LENGTH = 8;
+const HOME_PATH = '/';
+
+/** 이 사이트 안의 경로만 (외부 주소로 튀지 않게) */
+const safeNext = (raw: string | null) => (raw && raw.startsWith('/') && !/^\/[/\\]/.test(raw) ? raw : HOME_PATH);
+
+/** 서버 응답 code → 번역 키 */
+const ERROR_KEYS: Record<string, string> = {
+  INVALID: 'login.errInvalid',
+  LOCKED: 'login.errLocked',
+  CONFIG: 'login.errConfig',
+};
+
+const Login: React.FC = () => {
+  const { t } = useTranslation();
+  const { language, changeLanguage } = useLanguage();
+  const searchParams = useSearchParams();
+
+  const [code, setCode] = useState('');
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleLogin = useCallback(async () => {
+    if (code.length !== CODE_LENGTH || submitting) return;
+    setSubmitting(true);
+    setErrorKey(null);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const json = await res.json().catch(() => null);
+      if (json?.success) {
+        // 쿠키가 실린 상태로 새로 받도록 전체 이동 (미들웨어가 다시 확인한다)
+        window.location.replace(safeNext(searchParams.get('next')));
+        return;
+      }
+      setErrorKey(ERROR_KEYS[json?.code as string] ?? 'login.errServer');
+      setCode('');
+    } catch {
+      setErrorKey('login.errServer');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [code, submitting, searchParams]);
+
+  return (
+    <main className="login-main">
+      <div className="login-card">
+        <select
+          className="login-lang"
+          value={language}
+          onChange={(e) => changeLanguage(e.target.value)}
+          aria-label="language"
+        >
+          <option value="ko">한국어</option>
+          <option value="zh">中文</option>
+        </select>
+
+        <div className="login-icon">🔒</div>
+        <h1 className="login-title">invoice-manager</h1>
+        <p className="login-desc">{t('login.desc')}</p>
+
+        <input
+          className="login-input"
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={CODE_LENGTH}
+          value={code}
+          autoFocus
+          onChange={(e) => {
+            setCode(e.target.value.slice(0, CODE_LENGTH));
+            setErrorKey(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleLogin();
+          }}
+        />
+
+        {errorKey && <p className="login-error">{t(errorKey)}</p>}
+
+        <button
+          className="login-btn"
+          onClick={handleLogin}
+          disabled={code.length !== CODE_LENGTH || submitting}
+        >
+          {submitting ? t('login.submitting') : t('login.submit')}
+        </button>
+      </div>
+    </main>
+  );
+};
+
+export default Login;
