@@ -16,10 +16,13 @@
   gap: 24px;
 }
 
-/* 우측 컨트롤 묶음 (출퇴근 버튼 + 언어 선택) */
+/* 우측 컨트롤 묶음 (바로가기 버튼 + 언어 선택 + 로그아웃)
+   창이 좁으면 다음 줄로 넘긴다 — 넘치면 오른쪽 끝의 [로그아웃] 이 화면 밖으로 밀려 안 보인다 */
 .topside-right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
   margin-left: auto;
 }

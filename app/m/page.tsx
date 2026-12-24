@@ -4,12 +4,14 @@ import React from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { logout } from '../login/hooks/logout';
 import './Mobile.css';
 
 // ============================================================
 // /m — 모바일 홈 (휴대폰 작업자용). 메뉴는 앞으로 늘려 간다
 //   · 1688 판매자 문의 — 운송장 바코드 촬영 → 미입고 접수에 사진 첨부
 //   · 와우출고 작업 — 박스 라벨 촬영 → 카드를 넘기며 찾음 · 부족 표시 → 작업완료
+//   머리 오른쪽의 [로그아웃] — 폰을 같이 쓸 때 다음 사람이 자기 코드로 들어오게
 //   · 재고 배치 — 주문번호 라벨 촬영 → 위치 · 수량 입력 → 배치 (PC 재고 › [작업중] 과 같은 일)
 // ============================================================
 export default function MobileHomePage() {
@@ -29,6 +31,7 @@ export default function MobileHomePage() {
             <option value="zh">中文</option>
           </select>
           <Link href="/" className="mob-back">{t('mobile.toDesktop')}</Link>
+          <button type="button" className="mob-back mob-logout" onClick={logout}>{t('login.logout')}</button>
         </div>
       </header>
 

@@ -1,0 +1,92 @@
+/* ============================================================ */
+/* 그룹별 다중 선택 버튼 (반품 사유 · 고객확인 항목 공용)          */
+/* ============================================================ */
+.v2-optgroups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 20px;
+}
+
+.v2-optgroups.is-two-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ── 그룹 1줄: 그룹명 | 버튼들 ── */
+.v2-optgroup {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.v2-optgroup-label {
+  flex: 0 0 92px;
+  padding-right: 10px;
+  border-right: 1px solid #d1d5db;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 32px;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.is-two-columns .v2-optgroup-label {
+  flex-basis: 66px;
+}
+
+.v2-optgroup-options {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ============================================================ */
+/* 버튼                                                          */
+/* ============================================================ */
+.v2-optgroup-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: white;
+  color: #374151;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.v2-optgroup-btn:hover:not(:disabled):not(.active) {
+  border-color: #18181b;
+  background: #f9fafb;
+}
+
+.v2-optgroup-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.v2-optgroup-btn.active {
+  background: #18181b;
+  border-color: #18181b;
+  color: white;
+}
+
+.v2-optgroup-btn:disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+/* ============================================================ */
+/* 좁은 화면 — 2열 배치를 1열로                                   */
+/* ============================================================ */
+@media (max-width: 760px) {
+  .v2-optgroups.is-two-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

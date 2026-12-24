@@ -705,7 +705,9 @@
   padding: 18px 22px;
   background: #fff;
   border-bottom: none;
+  cursor: pointer; /* 빈 곳을 누르면 펼치기/접기 */
 }
+.v2-board-head.is-v3 .v2-board-qty { cursor: default; }
 .v2-board-head.is-v3 .v2-board-head-main { gap: 18px; }
 
 /* 펼친 카드 — 헤더와 흰 테이블 사이 머리선 */
@@ -817,9 +819,9 @@
 .v2-board-head.is-v3 .v2-board-expand:hover { background: #e5e7eb; }
 
 /* 보드 이미지 확대 — 테이블 행과 같은 미리보기(.v2-image-preview, 마우스 CSS 변수 위치) */
-.v2-board-comp-image { cursor: zoom-in; }
-.v2-board-comp-image:hover > img { transform: scale(1.05); }
-.v2-board-comp-image > img { transition: transform 0.15s; }
+.v2-board-comp-link { display: block; width: 100%; height: 100%; }
+.v2-board-comp-link > img { transition: transform 0.15s; }
+.v2-board-comp-image:hover .v2-board-comp-link > img { transform: scale(1.05); }
 .v2-board-head.is-v3 .v2-board-head-right { gap: 10px; }
 .v2-board-head.is-v3 .v2-board-expand.is-open {
   background: #111827;
@@ -878,9 +880,9 @@
 .v2-board-head.is-v3 .v2-board-expand { height: 36px; font-size: 13px; }
 
 /* 보드 이미지 확대 — 테이블 행과 같은 미리보기(.v2-image-preview, 마우스 CSS 변수 위치) */
-.v2-board-comp-image { cursor: zoom-in; }
-.v2-board-comp-image:hover > img { transform: scale(1.05); }
-.v2-board-comp-image > img { transition: transform 0.15s; }
+.v2-board-comp-link { display: block; width: 100%; height: 100%; }
+.v2-board-comp-link > img { transition: transform 0.15s; }
+.v2-board-comp-image:hover .v2-board-comp-link > img { transform: scale(1.05); }
 
 /* [펼치기 / 접기] — 헤더 오른쪽 끝 */
 .v2-board-expand {

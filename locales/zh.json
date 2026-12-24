@@ -1,6 +1,10 @@
 {
   "login": {
     "desc": "请输入8位员工代码",
+    "station": "PC-NO",
+    "stationNone": "无",
+    "stationHint": "手机、办公室等不打印标签时请选“无”",
+    "errStation": "请选择PC-NO。",
     "submit": "登录",
     "submitting": "确认中...",
     "logout": "退出登录",
@@ -474,13 +478,25 @@
       "koreaCustomerCheck": "韩国客户确认"
     },
     "customerConfirm": {
+      "attrGroup": {
+        "fabric": "颜色·面料",
+        "part": "部位",
+        "trim": "辅料",
+        "etc": "其他"
+      },
+      "etcPlaceholder": "请输入其他内容",
       "attr": {
-        "neckline": "领口",
-        "sleeve": "袖子",
-        "hem": "下摆",
-        "pattern": "图案",
-        "material": "面料",
         "color": "颜色",
+        "button": "纽扣",
+        "zipper": "拉链",
+        "pattern": "图案",
+        "hem": "下摆",
+        "sleeve": "袖子",
+        "material": "材质",
+        "drawstring": "帽绳/裤绳",
+        "fakePocket": "假口袋",
+        "belt": "腰带",
+        "neckline": "领口",
         "etc": "其他"
       },
       "memo": "请求备注",
@@ -488,8 +504,6 @@
       "memoPlaceholder": "例）请确认颜色"
     },
     "cancelReason": {
-      "selectCategory": "选择原因",
-      "selectDetail": "选择详情",
       "category": {
         "defect": "不良",
         "soldout": "缺货",
@@ -500,14 +514,17 @@
       },
       "detail": {
         "stain": "污渍",
+        "dye": "染色",
         "deco": "装饰/辅料",
         "scratch": "划痕",
         "pattern": "图案",
         "color": "颜色",
+        "size": "尺码",
         "etc": "其他",
         "missing": "漏发",
-        "wrong": "错发",
-        "soldout": "缺货",
+        "wrongColor": "颜色错发",
+        "wrongSize": "尺码错发",
+        "wrongProduct": "商品错发",
         "custCancel": "客户取消",
         "notionCancel": "Notion取消",
         "setCancel": "套装取消",
@@ -666,7 +683,7 @@
       "auto": "自动",
       "refundTitle": "价格 + 运费 + 服务费",
       "reason": "退货原因",
-      "reasonPlaceholder": "手动输入（未选下拉时）",
+      "reasonPlaceholder": "手动输入（未选原因按钮时）",
       "close": "关闭",
       "submit": "登记",
       "saving": "保存中...",

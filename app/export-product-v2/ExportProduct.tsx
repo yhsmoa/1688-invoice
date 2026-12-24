@@ -9,6 +9,7 @@ import { useFtUsers, type FtOrderItem } from '../import-product-v2/hooks/useFtDa
 import { resolveScanSizeCode, isStockRoute } from '../../lib/sizeCode';
 import { useShipmentWork } from '../shipment-v2/hooks/useShipmentWork';
 import { formatDateTime } from '../storage/utils/storageFormat';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
 import './ExportProduct.css';
 
 // ============================================================
@@ -199,6 +200,9 @@ const ExportProduct: React.FC = () => {
       }
     })();
   }, []);
+
+  // 로그인한 직원으로 자동 선택
+  useLoginWorker(workers, (w) => setSelectedOperator(`${w.name} ${w.name_kr}`));
 
   // P=X 모드: 체크 시 P/X 상호 허용 (타입 불일치 무시)
   const [isPxEqual, setIsPxEqual] = useState(false);

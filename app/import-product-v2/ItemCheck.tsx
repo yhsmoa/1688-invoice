@@ -46,7 +46,10 @@ import { saveLabelData } from './utils/saveLabelData';
 import { printLabels, type AudienceTemplates, type PrintLabelResult } from './utils/printLabels';
 import type { PrintOptions } from './components/V2ReadyModal';
 import ImportUploadButtons, { V2MigrationButton } from './components/ImportUploadButtons';
-import { useWorkers, PC_NO_OPTIONS } from './hooks/useWorkers';
+import { useWorkers } from './hooks/useWorkers';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
+import { useStationNo } from '../login/hooks/useStationNo';
+import { PC_NO_OPTIONS } from '../../lib/stationNo';
 import { useImportUploads } from './hooks/useImportUploads';
 import { usePersonalInvoicePrint } from './hooks/usePersonalInvoicePrint';
 import { useGroupBoards } from './hooks/useGroupBoards';
@@ -180,11 +183,12 @@ const ItemCheck: React.FC<ItemCheckProps> = ({ variant = 'v2' }) => {
   );
 
   // ============================================================
-  // 5) Worker / PC-NO 드롭박스
+  // 5) Worker / PC-NO 드롭박스 — 로그인한 직원 · 로그인 때 고른 번호로 시작 (바꿀 수 있음)
   // ============================================================
   const workers = useWorkers();
   const [selectedWorker, setSelectedWorker] = useState('');
-  const [selectedPcNo, setSelectedPcNo] = useState<number | null>(null);
+  const [selectedPcNo, setSelectedPcNo] = useStationNo();
+  useLoginWorker(workers, (w) => setSelectedWorker(`${w.name} ${w.name_kr}`));
 
   // ============================================================
   // 5-2) 업로드·다운로드 액션 — [V2 이전] / 1688 XLSX / 배송상황 csv / XLSX 다운 / 주문 ID

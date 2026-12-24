@@ -15,9 +15,6 @@ export interface Worker {
   role: string;
 }
 
-/** PC-NO 옵션 (라벨 프린터 자리 번호 — 인쇄 기록·BarTender operator_no) */
-export const PC_NO_OPTIONS = [1, 2, 3, 4];
-
 export function useWorkers(): Worker[] {
   const [workers, setWorkers] = useState<Worker[]>([]);
 

@@ -33,6 +33,9 @@ import LabelModal from './components/LabelModal';
 
 // Import label save utility (Supabase)
 import { saveLabelDataV1 } from './utils/saveLabelDataV1';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
+import { useStationNo } from '../login/hooks/useStationNo';
+import { PC_NO_OPTIONS } from '../../lib/stationNo';
 
 // 디바운스 함수 구현
 const debounce = <F extends (...args: any[]) => any>(
@@ -173,12 +176,12 @@ const ItemCheck: React.FC = () => {
   const [selectedCoupangUser, setSelectedCoupangUser] = useState<string>('');
 
   // ============================================================
-  // Worker / PC-NO 선택
+  // Worker / PC-NO 선택 — 로그인한 직원 · 로그인 때 고른 번호로 시작 (바꿀 수 있음)
   // ============================================================
-  const PC_NO_OPTIONS = [1, 2, 3, 4];
   const [workers, setWorkers] = useState<{ id: string; name: string; name_kr: string; role: string }[]>([]);
   const [selectedWorker, setSelectedWorker] = useState('');
-  const [selectedPcNo, setSelectedPcNo] = useState<number | null>(null);
+  const [selectedPcNo, setSelectedPcNo] = useStationNo();
+  useLoginWorker(workers, (w) => setSelectedWorker(`${w.name} ${w.name_kr}`));
   const [isLoadingFromCache, setIsLoadingFromCache] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [sortType, setSortType] = useState<string>('주문순서');

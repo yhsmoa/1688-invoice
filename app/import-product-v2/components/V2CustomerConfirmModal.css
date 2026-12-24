@@ -1,6 +1,6 @@
 /* ============================================================ */
 /* V2 고객확인 모달 스타일                                        */
-/*   - 체크된 항목별 카드 (이미지 2단 + 속성 체크박스)            */
+/*   - 체크된 항목별 카드 (이미지 2단 + 확인 항목 버튼)           */
 /*   - V2CancelModal 의 오버레이/다이얼로그 톤과 일관성 유지       */
 /* ============================================================ */
 
@@ -25,8 +25,8 @@
   background: #fff;
   border-radius: 8px;
   width: 92%;
-  max-width: 760px;
-  max-height: 88vh;
+  max-width: 880px;
+  max-height: 92vh;
   display: flex;
   flex-direction: column;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
@@ -168,6 +168,15 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+/* 상품 페이지 링크 — 이미지 박스 전체가 클릭 영역 */
+.v2-cc-image-link {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .v2-cc-image {
@@ -330,7 +339,7 @@
 }
 
 /* ============================================================ */
-/* 확인 속성 체크박스                                            */
+/* 확인 항목 (버튼 모양은 OptionButtonGroups.css)                */
 /* ============================================================ */
 .v2-cc-attr-section {
   border-top: 1px solid #eee;
@@ -400,32 +409,12 @@
   margin-bottom: 8px;
 }
 
-.v2-cc-attr-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-}
-
-.v2-cc-attr-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #374151;
-  cursor: pointer;
-  user-select: none;
-}
-
-.v2-cc-attr-checkbox input {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
+/* ── 기타 입력칸 — [기타] 버튼 오른쪽 남은 폭 ── */
 .v2-cc-etc-input {
-  margin-top: 10px;
-  width: 100%;
-  padding: 8px 10px;
+  flex: 1;
+  min-width: 140px;
+  height: 32px;
+  padding: 0 10px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 13px;

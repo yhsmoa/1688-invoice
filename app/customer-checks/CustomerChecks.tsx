@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import TopsideMenu from '../../component/TopsideMenu';
 import LeftsideMenu from '../../component/LeftsideMenu';
 import { useWorkers } from '../import-product-v2/hooks/useWorkers';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
 import {
   ANSWERED_DECISIONS,
   CHECK_TABS,
@@ -204,6 +205,9 @@ const CustomerChecks: React.FC = () => {
     setAuthorName(name);
     try { window.localStorage.setItem(AUTHOR_STORAGE_KEY, name); } catch { /* 무시 */ }
   }, []);
+
+  // 로그인한 직원으로 자동 선택 (기억해 둔 작성자보다 우선)
+  useLoginWorker(workers, (w) => changeAuthor([w.name, w.name_kr].filter(Boolean).join(' ')));
 
   const tabCount = counts[filter.tab];
   const answeredTotal = useMemo(

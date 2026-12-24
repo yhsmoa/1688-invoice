@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useFtUsers, type FtUser } from '../../import-product-v2/hooks/useFtData';
 import { useWorkers, workerLabel } from '../../shipment-v2/hooks/useWorkers';
 import type { Worker } from '../../shipment-v2/types';
+import { useLoginWorker } from '../../login/hooks/useLoginWorker';
 import type { PendingRow, StockRow, StorageRequest, WowLine } from '../types';
 import { useStorageRows } from './useStorageRows';
 
@@ -74,6 +75,9 @@ export const StorageProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (worker && workers.length > 0 && !workers.some((w) => workerLabel(w) === worker)) setWorker('');
   }, [worker, workers, setWorker]);
+
+  // ── 로그인한 직원으로 자동 선택 (기억해 둔 담당자보다 우선) — 위의 '비운다' 보다 뒤에 둔다 ──
+  useLoginWorker(workers, (w) => setWorker(workerLabel(w)));
 
   const pending = useStorageRows<PendingRow>('/api/ft/storage/pending');
   const stock = useStorageRows<StockRow>('/api/ft/storage/stock');

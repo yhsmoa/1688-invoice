@@ -1,6 +1,10 @@
 {
   "login": {
     "desc": "직원 코드 8자리를 입력해주세요",
+    "station": "PC-NO",
+    "stationNone": "없음",
+    "stationHint": "휴대폰·사무실처럼 라벨을 뽑지 않으면 \"없음\"",
+    "errStation": "PC-NO를 선택해주세요.",
     "submit": "로그인",
     "submitting": "확인 중...",
     "logout": "로그아웃",
@@ -479,13 +483,25 @@
       "koreaCustomerCheck": "한국 고객확인"
     },
     "customerConfirm": {
+      "attrGroup": {
+        "fabric": "색상·원단",
+        "part": "부위",
+        "trim": "부자재",
+        "etc": "기타"
+      },
+      "etcPlaceholder": "기타 내용을 입력하세요",
       "attr": {
-        "neckline": "네크라인",
-        "sleeve": "소매",
-        "hem": "밑단",
-        "pattern": "패턴",
-        "material": "소재",
         "color": "색상",
+        "button": "단추",
+        "zipper": "지퍼",
+        "pattern": "패턴",
+        "hem": "밑단",
+        "sleeve": "소매",
+        "material": "재질",
+        "drawstring": "모자끈/바지끈",
+        "fakePocket": "페이크 주머니",
+        "belt": "벨트",
+        "neckline": "네크라인",
         "etc": "기타"
       },
       "memo": "요청 메모",
@@ -493,8 +509,6 @@
       "memoPlaceholder": "예) 색상 확인 부탁드립니다"
     },
     "cancelReason": {
-      "selectCategory": "사유 선택",
-      "selectDetail": "상세 선택",
       "category": {
         "defect": "불량",
         "soldout": "품절",
@@ -505,14 +519,17 @@
       },
       "detail": {
         "stain": "얼룩",
+        "dye": "염색",
         "deco": "장식/부자재",
         "scratch": "기스",
         "pattern": "패턴",
         "color": "색상",
+        "size": "사이즈",
         "etc": "기타",
         "missing": "발송누락",
-        "wrong": "오발송",
-        "soldout": "품절",
+        "wrongColor": "색상 오발송",
+        "wrongSize": "사이즈 오발송",
+        "wrongProduct": "상품 오발송",
         "custCancel": "고객취소",
         "notionCancel": "노션취소",
         "setCancel": "세트취소",
@@ -671,7 +688,7 @@
       "auto": "자동",
       "refundTitle": "가격 + 배송비 + 서비스료",
       "reason": "반품 사유",
-      "reasonPlaceholder": "직접 입력 (드롭박스 미선택 시)",
+      "reasonPlaceholder": "직접 입력 (사유 버튼 미선택 시)",
       "close": "닫기",
       "submit": "접수",
       "saving": "저장 중...",

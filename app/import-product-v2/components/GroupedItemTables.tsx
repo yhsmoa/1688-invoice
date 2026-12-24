@@ -26,8 +26,8 @@ import {
 //
 //   variant
 //     'v2' : 헤더(요약) 작게 + 주문 행 테이블 항상 펼침. 열 헤더는 첫 보드에만, 나머지는 높이 0
-//     'v3' : 헤더(요약)가 메인 — 큰 이미지·옵션·입력. 주문 행 테이블은 헤더 오른쪽 [펼치기] 로
-//            보드 아래에 펼쳐지고(compact: 작은 이미지, 상품명·비용 없음), 펼친 테이블마다 열 헤더
+//     'v3' : 헤더(요약)가 메인 — 큰 이미지·옵션·입력. 주문 행 테이블은 헤더(빈 곳) 클릭 또는
+//            오른쪽 [펼치기] 로 보드 아래에 펼쳐지고(compact: 작은 이미지, 상품명·비용 없음), 펼친 테이블마다 열 헤더
 //
 //   · 로딩·결과 없음은 빈 ItemTable 하나로 기존 안내 행을 그대로 보여 준다
 //   페이지는 그룹 경계에서만 끊기므로(useFtPagination breakKeyOf) 화면의 보드 = 그룹 전체.
@@ -194,11 +194,14 @@ const BoardHeader: React.FC<BoardHeaderProps> = ({
     .join('\n');
 
   // 썸네일은 리사이즈 변형, 마우스를 올리면 원본 확대 (테이블 행과 같은 .v2-image-preview)
-  const renderImage = (url: string | null) => (
+  // 클릭하면 상품 페이지(site_url) 새 탭 — 링크가 없으면 href 없는 a 라 눌러도 반응 없음
+  const renderImage = (url: string | null, siteUrl: string | null) => (
     <span className="v2-board-comp-image v2-image-preview-container">
       {url ? (
         <>
-          <img src={proxyImageUrl(url, THUMB_WIDTH)} alt="" loading="lazy" onError={onImgError} />
+          <a className="v2-board-comp-link" href={siteUrl || undefined} target="_blank" rel="noopener noreferrer">
+            <img src={proxyImageUrl(url, THUMB_WIDTH)} alt="상품 이미지" loading="lazy" onError={onImgError} />
+          </a>
           <div className="v2-image-preview">
             <img src={proxyImageUrl(url)} alt="" loading="lazy" onError={onImgError} />
           </div>
@@ -209,7 +212,7 @@ const BoardHeader: React.FC<BoardHeaderProps> = ({
 
   const renderComponent = (c: GroupComponent) => (
     <span className="v2-board-comp">
-      {renderImage(c.imgUrl)}
+      {renderImage(c.imgUrl, c.siteUrl)}
       <span className="v2-board-comp-text">
         <span className="v2-board-option1" title={c.option1 || undefined}>{c.option1 || '-'}</span>
         {c.option2 && <span className="v2-board-option2">{c.option2}</span>}
@@ -222,8 +225,19 @@ const BoardHeader: React.FC<BoardHeaderProps> = ({
     </span>
   );
 
+  // 보드 빈 곳을 눌러도 펼치기/접기 — 사진 링크·버튼·수량 입력과 글자 드래그(복사)는 제외
+  const handleHeadClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!onToggleExpand) return;
+    if ((e.target as HTMLElement).closest('a, button, .v2-board-qty')) return;
+    if (window.getSelection()?.toString()) return;
+    onToggleExpand();
+  };
+
   return (
-    <div className={`v2-board-head ${isV3 ? 'is-v3' : ''} ${expanded ? 'is-expanded' : ''}`}>
+    <div
+      className={`v2-board-head ${isV3 ? 'is-v3' : ''} ${expanded ? 'is-expanded' : ''}`}
+      onClick={handleHeadClick}
+    >
     <div className="v2-board-head-main">
       <div className="v2-board-head-left">
         {/* 타입 배지 + 세트 배지 — V2 가로, V3 세로 열 (한국어 상품명·옵션명은 펼친 행의 상품명 칸에) */}
@@ -249,7 +263,7 @@ const BoardHeader: React.FC<BoardHeaderProps> = ({
           // V3 단품 — 세트 구성품과 같은 칩 (큰 이미지 + 옵션 + 입력), 하나뿐이니 넓게
           <div className="v2-board-options v2-board-options-set is-roomy">
             <span className="v2-board-comp">
-              {renderImage(board.imgUrl)}
+              {renderImage(board.imgUrl, board.siteUrl)}
               <span className="v2-board-comp-text">
                 <span className="v2-board-option1">{board.option1 || '-'}</span>
                 {board.option2 && <span className="v2-board-option2">{board.option2}</span>}

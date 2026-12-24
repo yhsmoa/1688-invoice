@@ -27,6 +27,7 @@ import V2CancelModal from '../import-product-v2/components/V2CancelModal';
 import { SEARCH_SHOW_ALL_MAX } from '../import-product-v2/hooks/useFtData';
 import ImportUploadButtons, { V2MigrationButton } from '../import-product-v2/components/ImportUploadButtons';
 import { useWorkers } from '../import-product-v2/hooks/useWorkers';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
 import { useImportUploads } from '../import-product-v2/hooks/useImportUploads';
 import {
   DELIVERY_STATUS_KR,
@@ -111,6 +112,7 @@ const OrderStatusV2: React.FC = () => {
   // ============================================================
   const workers = useWorkers();
   const [selectedWorker, setSelectedWorker] = useState('');
+  useLoginWorker(workers, (w) => setSelectedWorker(`${w.name} ${w.name_kr}`));
   const refetchForUploads = useCallback(
     (userId: string) => fetchItems(userId, statusMode),
     [fetchItems, statusMode]
@@ -1106,7 +1108,7 @@ const OrderStatusV2: React.FC = () => {
         onClose={() => setIsCancelModalOpen(false)}
         items={cancelItems}
         selectedUserId={selectedUserId}
-        selectedOperator=""  /* order-status-v2 에는 담당자 드롭박스가 없음 → null 저장 */
+        selectedOperator={selectedWorker}
         arrivalMap={arrivalMap}
         cancelMap={cancelMap}
         returnMap={returnMap}

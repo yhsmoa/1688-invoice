@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { NO_STATION, PC_NO_OPTIONS, getStationChoice, saveStationChoice, type StationChoice } from '../../lib/stationNo';
 import './Login.css';
 
 // ============================================================
@@ -12,6 +13,7 @@ import './Login.css';
 //   이 사이트의 모든 화면·API 는 로그인해야 열린다 (middleware.ts).
 //   코드는 출퇴근·잠금 해제에 쓰는 것과 같은 직원 코드 — /api/auth/login 이 확인하고
 //   HttpOnly 쿠키를 심는다. 로그인 뒤에는 원래 가려던 주소(next=)로 돌아간다.
+//   PC-NO(라벨 자리 번호)도 여기서 고른다 — 이 PC 에 기억해 다음 로그인 때 미리 골라 둔다 (lib/stationNo.ts)
 // ============================================================
 
 const CODE_LENGTH = 8;
@@ -35,9 +37,17 @@ const Login: React.FC = () => {
   const [code, setCode] = useState('');
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [station, setStation] = useState<StationChoice | null>(null);
+
+  // ── 이 PC 에서 지난번에 고른 PC-NO ──
+  useEffect(() => { setStation(getStationChoice()); }, []);
 
   const handleLogin = useCallback(async () => {
     if (code.length !== CODE_LENGTH || submitting) return;
+    if (station === null) {
+      setErrorKey('login.errStation');
+      return;
+    }
     setSubmitting(true);
     setErrorKey(null);
     try {
@@ -48,6 +58,7 @@ const Login: React.FC = () => {
       });
       const json = await res.json().catch(() => null);
       if (json?.success) {
+        saveStationChoice(station);
         // 쿠키가 실린 상태로 새로 받도록 전체 이동 (미들웨어가 다시 확인한다)
         window.location.replace(safeNext(searchParams.get('next')));
         return;
@@ -59,7 +70,7 @@ const Login: React.FC = () => {
     } finally {
       setSubmitting(false);
     }
-  }, [code, submitting, searchParams]);
+  }, [code, station, submitting, searchParams]);
 
   return (
     <main className="login-main">
@@ -94,6 +105,28 @@ const Login: React.FC = () => {
             if (e.key === 'Enter') handleLogin();
           }}
         />
+
+        {/* ── PC-NO (라벨 자리 번호) ── */}
+        <div className="login-station" role="group" aria-label={t('login.station')}>
+          <span className="login-station-label">{t('login.station')}</span>
+          <div className="login-station-options">
+            {[...PC_NO_OPTIONS, NO_STATION as StationChoice].map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                className={`login-station-btn ${station === choice ? 'active' : ''}`}
+                aria-pressed={station === choice}
+                onClick={() => {
+                  setStation(choice);
+                  setErrorKey(null);
+                }}
+              >
+                {choice === NO_STATION ? t('login.stationNone') : choice}
+              </button>
+            ))}
+          </div>
+          <span className="login-station-hint">{t('login.stationHint')}</span>
+        </div>
 
         {errorKey && <p className="login-error">{t(errorKey)}</p>}
 

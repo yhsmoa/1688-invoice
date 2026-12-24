@@ -5,27 +5,33 @@ import { useTranslation } from 'react-i18next';
 import type { FtOrderItem } from '../hooks/useFtData';
 import { calcServiceFee, calcTotalRefund } from '../../../lib/cancelAmounts';
 import { isStockRoute } from '../../../lib/sizeCode';
+import OptionButtonGroups, { type OptionButtonGroup } from './OptionButtonGroups';
 import './V2CancelModal.css';
 
 // ============================================================
-// 반품 사유 선택지 (2단 드롭박스)
+// 반품 사유 선택지 (카테고리별로 펼친 버튼 · 여러 개 선택 가능)
 //   - 표시: 언어설정(ko/zh) — t('importProductV2.cancelReason.*')
-//   - 저장: 항상 한글 (ko 필드) — "카테고리 - 상세" 또는 "카테고리"
+//   - 저장: 항상 한글 (ko 필드) — buildReasonKo 참고
+//   - details 가 비어 있으면 카테고리 자체가 버튼 1개가 된다 (품절)
+//   - 선택 상태는 key 로만 구분하므로 key 는 카테고리·상세 전체에서 겹치면 안 된다
 // ============================================================
 const REASON_TREE: { key: string; ko: string; details: { key: string; ko: string }[] }[] = [
   { key: 'defect', ko: '불량', details: [
     { key: 'stain', ko: '얼룩' },
+    { key: 'dye', ko: '염색' },
     { key: 'deco', ko: '장식/부자재' },
     { key: 'scratch', ko: '기스' },
     { key: 'pattern', ko: '패턴' },
     { key: 'color', ko: '색상' },
+    { key: 'size', ko: '사이즈' },
     { key: 'etc', ko: '기타' },
   ] },
   { key: 'soldout', ko: '품절', details: [] },
   { key: 'shipError', ko: '발송오류', details: [
     { key: 'missing', ko: '발송누락' },
-    { key: 'wrong', ko: '오발송' },
-    { key: 'soldout', ko: '품절' },
+    { key: 'wrongColor', ko: '색상 오발송' },
+    { key: 'wrongSize', ko: '사이즈 오발송' },
+    { key: 'wrongProduct', ko: '상품 오발송' },
   ] },
   { key: 'customer', ko: '고객요청', details: [
     { key: 'custCancel', ko: '고객취소' },
@@ -39,13 +45,17 @@ const REASON_TREE: { key: string; ko: string; details: { key: string; ko: string
   ] },
 ];
 
-// 저장용 한글 사유 문자열 생성 ("카테고리 - 상세" / "카테고리")
-function buildReasonKo(categoryKey: string, detailKey: string): string | null {
-  if (!categoryKey) return null;
-  const cat = REASON_TREE.find((c) => c.key === categoryKey);
-  if (!cat) return null;
-  const det = cat.details.find((d) => d.key === detailKey);
-  return det ? `${cat.ko} - ${det.ko}` : cat.ko;
+// 저장용 한글 사유 문자열 생성 (선택 순서와 무관하게 REASON_TREE 순서)
+//   1개       : "불량 - 얼룩" · "품절"
+//   같은 카테고리 : "불량 - 얼룩, 색상"
+//   여러 카테고리 : "불량 - 얼룩 / 발송오류 - 발송누락"
+function buildReasonKo(selectedKeys: string[]): string | null {
+  const parts = REASON_TREE.flatMap((cat) => {
+    if (cat.details.length === 0) return selectedKeys.includes(cat.key) ? [cat.ko] : [];
+    const details = cat.details.filter((d) => selectedKeys.includes(d.key)).map((d) => d.ko);
+    return details.length > 0 ? [`${cat.ko} - ${details.join(', ')}`] : [];
+  });
+  return parts.length > 0 ? parts.join(' / ') : null;
 }
 
 // ============================================================
@@ -81,9 +91,8 @@ interface ItemFormData {
   price_cny: string;         // 상품가격
   delivery_price_cny: string;
   service_fee: string;
-  cancel_reason: string;     // 직접 입력 (드롭박스 미선택 시)
-  reason_category: string;   // 사유 드롭박스 1 (REASON_TREE key)
-  reason_detail: string;     // 사유 드롭박스 2 (detail key)
+  cancel_reason: string;     // 직접 입력 (사유 버튼 미선택 시)
+  reason_keys: string[];     // 선택한 사유 버튼 (REASON_TREE 의 key)
 }
 
 const EMPTY_FORM: ItemFormData = {
@@ -92,8 +101,7 @@ const EMPTY_FORM: ItemFormData = {
   delivery_price_cny: '',
   service_fee: '',
   cancel_reason: '',
-  reason_category: '',
-  reason_detail: '',
+  reason_keys: [],
 };
 
 // ============================================================
@@ -215,7 +223,7 @@ const V2CancelModal: React.FC<V2CancelModalProps> = ({
   // 아이템별 필드 업데이트
   // ============================================================
   const updateField = useCallback(
-    (itemId: string, field: keyof ItemFormData, value: string) => {
+    (itemId: string, field: Exclude<keyof ItemFormData, 'reason_keys'>, value: string) => {
       setFormData((prev) => {
         const next = new Map(prev);
         const current = next.get(itemId) ?? { ...EMPTY_FORM };
@@ -229,17 +237,37 @@ const V2CancelModal: React.FC<V2CancelModalProps> = ({
             : '';
         }
 
-        // 사유 카테고리 변경 시 상세 선택 초기화
-        if (field === 'reason_category') {
-          updated.reason_detail = '';
-        }
-
         next.set(itemId, updated);
         return next;
       });
     },
     []
   );
+
+  // ── 사유 버튼 선택/해제 ──
+  const toggleReason = useCallback((itemId: string, reasonKey: string) => {
+    setFormData((prev) => {
+      const next = new Map(prev);
+      const current = next.get(itemId) ?? { ...EMPTY_FORM };
+      const reason_keys = current.reason_keys.includes(reasonKey)
+        ? current.reason_keys.filter((k) => k !== reasonKey)
+        : [...current.reason_keys, reasonKey];
+      next.set(itemId, { ...current, reason_keys });
+      return next;
+    });
+  }, []);
+
+  // ── 사유 버튼 그룹 (화면 언어로 표시) ──
+  const reasonGroups: OptionButtonGroup[] = REASON_TREE.map((cat) => {
+    const label = t(`importProductV2.cancelReason.category.${cat.key}`);
+    return {
+      key: cat.key,
+      label,
+      options: cat.details.length === 0
+        ? [{ key: cat.key, label }]
+        : cat.details.map((d) => ({ key: d.key, label: t(`importProductV2.cancelReason.detail.${d.key}`) })),
+    };
+  });
 
   // ============================================================
   // 유효성:
@@ -303,10 +331,8 @@ const V2CancelModal: React.FC<V2CancelModalProps> = ({
           price_cny: data.price_cny ? parseFloat(data.price_cny) : null,
           delivery_price_cny: data.delivery_price_cny ? parseFloat(data.delivery_price_cny) : null,
           service_fee: data.service_fee ? parseFloat(data.service_fee) : null,
-          // 드롭박스 선택 시 한글 "카테고리 - 상세", 미선택 시 직접 입력값
-          cancel_reason: data.reason_category
-            ? buildReasonKo(data.reason_category, data.reason_detail)
-            : (data.cancel_reason.trim() || null),
+          // 사유 버튼 선택 시 한글 사유, 미선택 시 직접 입력값
+          cancel_reason: buildReasonKo(data.reason_keys) ?? (data.cancel_reason.trim() || null),
           requester,
           cancel_type: cancelType,
         };
@@ -523,60 +549,23 @@ const V2CancelModal: React.FC<V2CancelModalProps> = ({
                       </div>
                     </div>
 
-                    {/* ── 반품 사유 (드롭박스 2단 선택 또는 직접 입력 — 상호 비활성) */}
+                    {/* ── 반품 사유 (버튼 다중 선택 또는 직접 입력 — 상호 비활성) */}
                     <div className="v2-cancel-reason-group">
                       <label className="v2-cancel-field-label">{t('importProductV2.cancelModal.reason')}</label>
-
-                      {(() => {
-                        const hasText = data.cancel_reason.trim() !== '';
-                        const selectedCat = REASON_TREE.find((c) => c.key === data.reason_category);
-                        const details = selectedCat?.details ?? [];
-                        return (
-                          <>
-                            <div className="v2-cancel-reason-selects">
-                              {/* 1단: 사유 카테고리 */}
-                              <select
-                                className="v2-cancel-reason-select"
-                                value={data.reason_category}
-                                disabled={hasText}
-                                onChange={(e) => updateField(item.id, 'reason_category', e.target.value)}
-                              >
-                                <option value="">{t('importProductV2.cancelReason.selectCategory')}</option>
-                                {REASON_TREE.map((c) => (
-                                  <option key={c.key} value={c.key}>
-                                    {t(`importProductV2.cancelReason.category.${c.key}`)}
-                                  </option>
-                                ))}
-                              </select>
-
-                              {/* 2단: 상세 (카테고리에 상세가 있을 때만 활성) */}
-                              <select
-                                className="v2-cancel-reason-select"
-                                value={data.reason_detail}
-                                disabled={hasText || !data.reason_category || details.length === 0}
-                                onChange={(e) => updateField(item.id, 'reason_detail', e.target.value)}
-                              >
-                                <option value="">{t('importProductV2.cancelReason.selectDetail')}</option>
-                                {details.map((d) => (
-                                  <option key={d.key} value={d.key}>
-                                    {t(`importProductV2.cancelReason.detail.${d.key}`)}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            {/* 직접 입력 — 드롭박스 선택 시 비활성 */}
-                            <textarea
-                              className="v2-cancel-textarea"
-                              value={data.cancel_reason}
-                              placeholder={t('importProductV2.cancelModal.reasonPlaceholder')}
-                              rows={2}
-                              disabled={data.reason_category !== ''}
-                              onChange={(e) => updateField(item.id, 'cancel_reason', e.target.value)}
-                            />
-                          </>
-                        );
-                      })()}
+                      <OptionButtonGroups
+                        groups={reasonGroups}
+                        selected={new Set(data.reason_keys)}
+                        onToggle={(key) => toggleReason(item.id, key)}
+                        disabled={data.cancel_reason.trim() !== ''}
+                      />
+                      <textarea
+                        className="v2-cancel-textarea"
+                        value={data.cancel_reason}
+                        placeholder={t('importProductV2.cancelModal.reasonPlaceholder')}
+                        rows={2}
+                        disabled={data.reason_keys.length > 0}
+                        onChange={(e) => updateField(item.id, 'cancel_reason', e.target.value)}
+                      />
                     </div>
                   </div>
                 );

@@ -46,6 +46,13 @@
   background: #fff;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
+}
+/* 로그아웃 — 모양은 .mob-back 그대로, 버튼 기본값만 맞춘다 */
+.mob-logout {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
 }
 .mob-body {
   flex: 1;

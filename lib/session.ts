@@ -15,8 +15,14 @@
 export const SESSION_COOKIE = 'inv_session';
 export const HR_ACCESS_COOKIE = 'inv_hr';
 
-/** 로그인 유지 기간 (초) — 7일. 퇴사 처리한 직원의 쿠키도 이 기간이 지나면 끝난다 */
-export const SESSION_MAX_AGE = 7 * 24 * 60 * 60;
+/**
+ * 로그인이 풀리는 시각 — 매일 새벽 4시 (한국 시간). 언제 로그인했든 다음 새벽 4시에 모두 풀린다.
+ *   · 공용 PC 에 어제 사람의 로그인이 남아 담당자(Worker)로 기록되지 않게
+ *   · "로그인 후 24시간" 처럼 근무 도중에 풀려 저장이 실패하지 않게 (근무 시간 밖의 시각)
+ */
+const SESSION_RESET_HOUR_KST = 4;
+const KST_OFFSET_SECONDS = 9 * 60 * 60;
+const DAY_SECONDS = 24 * 60 * 60;
 /** 직원관리·급여장부 잠금 해제 유지 기간 (초) — 12시간 (하루 근무) */
 export const HR_ACCESS_MAX_AGE = 12 * 60 * 60;
 
@@ -88,6 +94,12 @@ function safeEqual(a: string, b: string): boolean {
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
+/** 지금부터 다음 로그인 만료 시각(매일 새벽 SESSION_RESET_HOUR_KST 시)까지 남은 초 — 토큰 exp 와 쿠키 maxAge 가 같이 쓴다 */
+export function sessionSecondsLeft(now: number = nowSeconds()): number {
+  const sinceReset = (now + KST_OFFSET_SECONDS - SESSION_RESET_HOUR_KST * 60 * 60) % DAY_SECONDS;
+  return DAY_SECONDS - sinceReset;
+}
+
 /** 토큰 종류(kind)를 서명에 섞는다 — 잠금 해제 토큰을 로그인 토큰 자리에 넣어도 통하지 않는다 */
 async function sign(kind: string, payload: object): Promise<string> {
   const body = strToB64url(JSON.stringify(payload));
@@ -114,14 +126,16 @@ async function verify<T extends { exp: number }>(kind: string, token: string | n
 // ============================================================
 // 로그인 세션 (inv_session)
 // ============================================================
-const SESSION_KIND = 'session';
+// kind 는 서명에 섞인다 — 유지 기간을 7일 → 매일 새벽 만료로 바꾸며 'session' → 'session-v2' 로 바꿨다.
+//   예전(7일) 쿠키는 서명이 맞지 않아 전부 무효 → 다시 로그인
+const SESSION_KIND = 'session-v2';
 
 export async function createSessionToken(user: SessionUser): Promise<string> {
   const payload: SessionPayload = {
     id: user.id,
     name: user.name ?? null,
     role: user.role ?? null,
-    exp: nowSeconds() + SESSION_MAX_AGE,
+    exp: nowSeconds() + sessionSecondsLeft(),
   };
   return sign(SESSION_KIND, payload);
 }

@@ -21,6 +21,7 @@ import { useCustomsOptions } from './hooks/useCustomsOptions';
 import { useShipmentRows } from './hooks/useShipmentRows';
 import { useShipmentWork } from './hooks/useShipmentWork';
 import { useWorkers, workerLabel } from './hooks/useWorkers';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
 import type { ShipmentV2Row } from './types';
 import { summarizeBoard } from './utils/boardSummary';
 import {
@@ -72,6 +73,7 @@ const ShipmentV2: React.FC = () => {
   // ============================================================
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedWorker, setSelectedWorker] = useState('');
+  useLoginWorker(workers, (w) => setSelectedWorker(workerLabel(w)));
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [board, setBoard] = useState<BoardFilter>(BOARD_ALL);
   const [filter, setFilter] = useState<RowFilter>(FILTER_ALL);

@@ -6,6 +6,7 @@ import TopsideMenu from '../../component/TopsideMenu';
 import LeftsideMenu from '../../component/LeftsideMenu';
 import ReturnProductV2StatusCard from './ReturnProductV2StatusCard';
 import { calcServiceFee, calcTotalRefund } from '../../lib/cancelAmounts';
+import { useLoginWorker } from '../login/hooks/useLoginWorker';
 import './ReturnProductV2.css';
 
 // ============================================================
@@ -151,6 +152,9 @@ const ReturnProductV2: React.FC = () => {
       }
     })();
   }, []);
+
+  // 로그인한 직원으로 자동 선택
+  useLoginWorker(workers, (w) => setSelectedWorker(`${w.name} ${w.name_kr}`));
 
   // ── 데이터
   const [details, setDetails] = useState<CancelDetail[]>([]);

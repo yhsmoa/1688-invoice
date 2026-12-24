@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
 import {
   SESSION_COOKIE,
-  SESSION_MAX_AGE,
+  sessionSecondsLeft,
   authCookieOptions,
   createSessionToken,
   isHttpsRequest,
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 //
 //   직원 코드(출퇴근·잠금 해제에 쓰는 8자리)로 로그인한다.
 //   통과 조건: invoiceManager_employees.code 일치 AND status = 'WORKING' (퇴사 처리하면 로그인 불가)
-//   통과하면 서명한 HttpOnly 쿠키 inv_session 을 심는다 (lib/session.ts · 7일)
+//   통과하면 서명한 HttpOnly 쿠키 inv_session 을 심는다 (lib/session.ts · 매일 새벽 4시(한국 시간)에 만료)
 //
 //   코드 맞히기 시도 차단: 같은 IP 에서 LOCK_WINDOW_MS 안에 MAX_FAILURES 번 틀리면 그 시간이 지날 때까지 429
 //     (서버 메모리에 기록 — 서버가 한 대라 충분하다. 재시작하면 초기화된다)
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
 
     failures.delete(key);
     const res = NextResponse.json({ success: true });
-    res.cookies.set(SESSION_COOKIE, token, authCookieOptions(SESSION_MAX_AGE, isHttpsRequest(request)));
+    res.cookies.set(SESSION_COOKIE, token, authCookieOptions(sessionSecondsLeft(), isHttpsRequest(request)));
     return res;
   } catch (error) {
     console.error('로그인 오류:', error);

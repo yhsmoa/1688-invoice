@@ -6,6 +6,7 @@ import type { FtOrderItem } from '../hooks/useFtData';
 import { resolveTypeBadge } from '../../../lib/sizeCode';
 import { compressImage, formatBytes, ImageCompressError } from '../../../lib/compressImage';
 import { CUSTOMER_CONFIRM_MAX_ATTACHMENTS, customerConfirmFileField } from '../../../lib/customerConfirm';
+import OptionButtonGroups, { type OptionButtonGroup } from './OptionButtonGroups';
 import './V2CustomerConfirmModal.css';
 
 // ============================================================
@@ -26,9 +27,9 @@ import './V2CustomerConfirmModal.css';
 //              (lib/compressImage, 목표 500KB 이하)해 압축본만 업로드한다.
 //              압축은 한 장씩 순서대로 (대용량 여러 장 동시 디코딩 → 메모리 폭증 방지),
 //              압축 중에는 저장 버튼을 막는다.
-//       하단 : 확인수량 입력 ([입력] / 입고개수) + 확인 항목 체크박스
+//       하단 : 확인수량 입력 ([입력] / 입고개수) + 확인 항목 버튼 (그룹별, 여러 개 선택)
 //              속성 라벨은 언어설정(ko/zh) 적용, 단 DB 저장은 항상 한글
-//              기타 체크박스 + 입력폼 상시 노출, 입력 시 기타 자동 체크
+//              기타 버튼 + 입력폼 상시 노출, 입력 시 기타 자동 선택
 //   - 푸터 위 "요청 메모" 1칸 (저장 1회당 1개) — 모든 항목의 첫 댓글로 저장 (비우면 없음)
 //   - [저장] → /api/ft/customer-checks (multipart) → 항목당 확인요청 1건 (+이미지·메모 댓글)
 // ============================================================
@@ -36,15 +37,30 @@ import './V2CustomerConfirmModal.css';
 // ── 확인 속성 정의 ──
 //   key : 영문 식별자 (i18n 키 + 내부 식별)
 //   ko  : DB 저장용 한글 라벨 (언어설정과 무관하게 항상 한글로 전송)
-const ATTRIBUTE_OPTIONS: { key: string; ko: string }[] = [
-  { key: 'neckline', ko: '네크라인' },
-  { key: 'sleeve',   ko: '소매' },
-  { key: 'hem',      ko: '밑단' },
-  { key: 'pattern',  ko: '패턴' },
-  { key: 'material', ko: '소재' },
-  { key: 'color',    ko: '색상' },
-  { key: 'etc',      ko: '기타' },
+const ATTRIBUTE_GROUPS: { key: string; options: { key: string; ko: string }[] }[] = [
+  { key: 'fabric', options: [
+    { key: 'color',    ko: '색상' },
+    { key: 'pattern',  ko: '패턴' },
+    { key: 'material', ko: '재질' },
+  ] },
+  { key: 'part', options: [
+    { key: 'neckline',   ko: '네크라인' },
+    { key: 'sleeve',     ko: '소매' },
+    { key: 'hem',        ko: '밑단' },
+    { key: 'fakePocket', ko: '페이크 주머니' },
+  ] },
+  { key: 'trim', options: [
+    { key: 'button',     ko: '단추' },
+    { key: 'zipper',     ko: '지퍼' },
+    { key: 'belt',       ko: '벨트' },
+    { key: 'drawstring', ko: '모자끈/바지끈' },
+  ] },
+  { key: 'etc', options: [
+    { key: 'etc', ko: '기타' },
+  ] },
 ];
+
+const ATTRIBUTE_OPTIONS = ATTRIBUTE_GROUPS.flatMap((group) => group.options);
 
 const ETC_KEY = 'etc';
 
@@ -287,7 +303,7 @@ const V2CustomerConfirmModal: React.FC<V2CustomerConfirmModalProps> = ({
   );
 
   // ============================================================
-  // 속성 체크박스 토글
+  // 확인 항목 버튼 토글
   // ============================================================
   const toggleAttribute = useCallback((itemId: string, attrKey: string) => {
     setFormData((prev) => {
@@ -301,7 +317,7 @@ const V2CustomerConfirmModal: React.FC<V2CustomerConfirmModalProps> = ({
     });
   }, []);
 
-  // 기타 입력 — 입력값이 있으면 기타 자동 체크
+  // 기타 입력 — 입력값이 있으면 기타 자동 선택
   const updateEtcText = useCallback((itemId: string, value: string) => {
     setFormData((prev) => {
       const next = new Map(prev);
@@ -493,16 +509,23 @@ const V2CustomerConfirmModal: React.FC<V2CustomerConfirmModalProps> = ({
 
                   {/* ── 이미지 2단: 좌 img_url / 우 첨부(드롭존) ── */}
                   <div className="v2-cc-image-row">
-                    {/* 좌측: 상품 이미지 (img_url) */}
+                    {/* 좌측: 상품 이미지 (img_url) — 클릭 시 상품 페이지(site_url) 새 탭 */}
                     <div className="v2-cc-image-col">
                       <div className="v2-cc-image-label">상품 이미지 (URL)</div>
                       <div className="v2-cc-image-box">
                         {item.img_url ? (
-                          <img
-                            src={`/api/image-proxy?url=${encodeURIComponent(item.img_url)}`}
-                            alt="상품 이미지"
-                            className="v2-cc-image"
-                          />
+                          <a
+                            className="v2-cc-image-link"
+                            href={item.site_url || undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <img
+                              src={`/api/image-proxy?url=${encodeURIComponent(item.img_url)}`}
+                              alt="상품 이미지"
+                              className="v2-cc-image"
+                            />
+                          </a>
                         ) : (
                           <div className="v2-cc-image-empty">이미지 없음</div>
                         )}
@@ -592,7 +615,7 @@ const V2CustomerConfirmModal: React.FC<V2CustomerConfirmModalProps> = ({
                     </div>
                   </div>
 
-                  {/* ── 확인 항목 (확인수량 + 속성 체크박스) ── */}
+                  {/* ── 확인 항목 (확인수량 + 그룹별 버튼) ── */}
                   <div className="v2-cc-attr-section">
                     {/* 확인수량 : [입력] / 입고개수 */}
                     <div className="v2-cc-qty-row">
@@ -613,26 +636,28 @@ const V2CustomerConfirmModal: React.FC<V2CustomerConfirmModalProps> = ({
                     </div>
 
                     <div className="v2-cc-attr-label">확인 항목</div>
-                    <div className="v2-cc-attr-grid">
-                      {ATTRIBUTE_OPTIONS.map((opt) => (
-                        <label key={opt.key} className="v2-cc-attr-checkbox">
+                    <OptionButtonGroups
+                      columns={2}
+                      groups={ATTRIBUTE_GROUPS.map((group): OptionButtonGroup => ({
+                        key: group.key,
+                        label: t(`importProductV2.customerConfirm.attrGroup.${group.key}`),
+                        options: group.options.map((opt) => ({
+                          key: opt.key,
+                          label: t(`importProductV2.customerConfirm.attr.${opt.key}`),
+                        })),
+                        // 기타 입력폼 — 상시 노출, 입력 시 기타 자동 선택
+                        extra: group.key === ETC_KEY ? (
                           <input
-                            type="checkbox"
-                            checked={form.attributes.has(opt.key)}
-                            onChange={() => toggleAttribute(item.id, opt.key)}
+                            type="text"
+                            className="v2-cc-etc-input"
+                            value={form.etcText}
+                            placeholder={t('importProductV2.customerConfirm.etcPlaceholder')}
+                            onChange={(e) => updateEtcText(item.id, e.target.value)}
                           />
-                          <span>{t(`importProductV2.customerConfirm.attr.${opt.key}`)}</span>
-                        </label>
-                      ))}
-                    </div>
-
-                    {/* 기타 입력폼 — 상시 노출, 입력 시 기타 자동 체크 */}
-                    <input
-                      type="text"
-                      className="v2-cc-etc-input"
-                      value={form.etcText}
-                      placeholder={`${t('importProductV2.customerConfirm.attr.etc')} 내용을 입력하세요`}
-                      onChange={(e) => updateEtcText(item.id, e.target.value)}
+                        ) : undefined,
+                      }))}
+                      selected={form.attributes}
+                      onToggle={(key) => toggleAttribute(item.id, key)}
                     />
                   </div>
                 </div>

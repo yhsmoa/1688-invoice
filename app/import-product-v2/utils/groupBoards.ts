@@ -89,6 +89,8 @@ export interface GroupComponent {
   option1: string;
   option2: string;
   imgUrl: string | null;
+  /** 상품 페이지 (사진 클릭 시 새 탭) */
+  siteUrl: string | null;
   itemName: string;
   /** 세트 인스턴스 글번호 순 */
   rows: FtOrderItem[];
@@ -109,6 +111,8 @@ export interface GroupBoard {
   option1: string;
   option2: string;
   imgUrl: string | null;
+  /** 상품 페이지 (사진 클릭 시 새 탭) */
+  siteUrl: string | null;
   itemName: string;
   /** 정렬된 행 (세트: 인스턴스 글번호 순 → set_seq 순) */
   rows: FtOrderItem[];
@@ -186,6 +190,7 @@ export function buildGroupBoards(items: FtOrderItem[]): GroupBoard[] {
         option1: '',
         option2: '',
         imgUrl: first.img_url ?? null,
+        siteUrl: first.site_url ?? null,
         itemName: first.item_name ?? '',
         rows: [],
         components: [],
@@ -212,6 +217,7 @@ export function buildGroupBoards(items: FtOrderItem[]): GroupBoard[] {
             option1: normOpt(row.china_option1),
             option2: normOpt(row.china_option2),
             imgUrl: row.img_url ?? null,
+            siteUrl: row.site_url ?? null,
             itemName: row.item_name ?? '',
             rows: [],
           };
@@ -243,6 +249,7 @@ export function buildGroupBoards(items: FtOrderItem[]): GroupBoard[] {
         option1,
         option2,
         imgUrl: row.img_url ?? null,
+        siteUrl: row.site_url ?? null,
         itemName: row.item_name ?? '',
         rows: [],
         components: [],
@@ -336,6 +343,7 @@ export function boardsForRows(boards: GroupBoard[], rows: FtOrderItem[]): GroupB
         option1: normOpt(row.china_option1),
         option2: normOpt(row.china_option2),
         imgUrl: row.img_url ?? null,
+        siteUrl: row.site_url ?? null,
         itemName: row.item_name ?? '',
         rows: [row],
         components: [],

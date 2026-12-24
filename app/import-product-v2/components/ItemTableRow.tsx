@@ -179,6 +179,19 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
 
   // 세트 묶음선·배지 색은 CSS 한 가지(주황) — 그룹별 색 순환 없음
 
+  const thumbnail = item.img_url ? (
+    <img
+      src={proxyImageUrl(item.img_url, THUMB_WIDTH)}
+      alt="상품 이미지"
+      className="v2-product-thumbnail"
+      // 검색 결과 전체 표시 시 화면 밖 행의 이미지는 스크롤해 올 때 불러온다
+      loading="lazy"
+      onError={(e) => {
+        (e.target as HTMLImageElement).src = '/placeholder.svg';
+      }}
+    />
+  ) : null;
+
   return (
     <>
     <tr className={rowClasses}>
@@ -192,20 +205,15 @@ const ItemTableRow: React.FC<ItemTableRowProps> = ({
         />
       </td>
 
-      {/* 이미지 (img_url → image-proxy 경유) */}
+      {/* 이미지 (img_url → image-proxy 경유) — 클릭 시 상품 페이지(site_url) 새 탭 */}
       <td>
         {item.img_url ? (
           <div className="v2-image-preview-container">
-            <img
-              src={proxyImageUrl(item.img_url, THUMB_WIDTH)}
-              alt="상품 이미지"
-              className="v2-product-thumbnail"
-              // 검색 결과 전체 표시 시 화면 밖 행의 이미지는 스크롤해 올 때 불러온다
-              loading="lazy"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/placeholder.svg';
-              }}
-            />
+            {item.site_url ? (
+              <a href={item.site_url} target="_blank" rel="noopener noreferrer">
+                {thumbnail}
+              </a>
+            ) : thumbnail}
             {/* 위치는 CSS 변수(--v2-mouse-x/y, 레이아웃 컨테이너가 mousemove 로 갱신) */}
             <div className="v2-image-preview">
               <img

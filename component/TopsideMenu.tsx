@@ -7,6 +7,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useSidebar } from '../contexts/SidebarContext';
 import { useTranslation } from 'react-i18next';
 import BarcodePrintModal from './BarcodePrintModal';
+import { logout } from '../app/login/hooks/logout';
 import './TopsideMenu.css';
 
 const TopsideMenu: React.FC = () => {
@@ -21,15 +22,6 @@ const TopsideMenu: React.FC = () => {
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     changeLanguage(e.target.value);
-  };
-
-  // 로그아웃 — 로그인 쿠키를 지우고 로그인 화면으로 (공용 PC 에서 자리를 뜰 때)
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } finally {
-      window.location.href = '/login';
-    }
   };
 
   return (
@@ -76,7 +68,7 @@ const TopsideMenu: React.FC = () => {
               <option value="zh">🇨🇳 中文</option>
             </select>
           </div>
-          <button type="button" className="logout-btn" onClick={handleLogout}>
+          <button type="button" className="logout-btn" onClick={logout}>
             {t('login.logout')}
           </button>
         </div>
