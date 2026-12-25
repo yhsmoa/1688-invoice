@@ -63,6 +63,14 @@ export function createFailureLimiter(options: FailureLimiterOptions): FailureLim
   };
 }
 
-/** Railway 프록시가 붙여 주는 실제 접속 IP (없으면 한 묶음으로 센다) */
-export const clientIpOf = (request: { headers: Headers }): string =>
-  request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+/**
+ * 접속 주소 — 실패 횟수 제한의 기준 (없으면 한 묶음으로 센다)
+ *   운영(Railway)은 x-real-ip 에 실제 접속 주소를 넣어 준다. x-forwarded-for 는 보내는 쪽이 지어낸 값이
+ *   앞에 붙을 수 있어 첫 값을 믿지 않는다. x-real-ip 가 없으면 프록시가 직접 붙인 마지막 값을 쓴다.
+ */
+export const clientIpOf = (request: { headers: Headers }): string => {
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const hops = (request.headers.get('x-forwarded-for') ?? '').split(',').map((hop) => hop.trim()).filter(Boolean);
+  return hops[hops.length - 1] || 'unknown';
+};

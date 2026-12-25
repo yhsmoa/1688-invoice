@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabase';
 import { EMPLOYEE_IMAGE_COLUMN_NAMES } from '../../../../../lib/hrEmployeeImages';
 import { isPayCycle } from '../../../../../lib/payCycle';
+import { isOwnerRole, withoutEmployeeCode } from '../../../../../lib/employeeCode';
 
 // ============================================================
 // PUT /api/hr/employees/[id]
@@ -44,6 +45,9 @@ export async function PUT(
       );
     }
 
+    // 직책 '기업'(DB 관리 · 무역계좌 권한)은 이 화면으로 줄 수 없다 — 이미 '기업' 인 행은 그대로 둔다(값을 빼서 유지)
+    if (isOwnerRole(updateFields.role)) delete updateFields.role;
+
     const { data, error } = await supabase
       .from('invoiceManager_employees')
       .update(updateFields)
@@ -53,7 +57,7 @@ export async function PUT(
 
     if (error) throw error;
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({ success: true, data: withoutEmployeeCode(data) });
 
   } catch (error) {
     console.error('직원 정보 수정 오류:', error);

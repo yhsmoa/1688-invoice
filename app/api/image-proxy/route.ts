@@ -40,6 +40,19 @@ function resizedVariant(imageUrl: string, width: number | null): string | null {
   }
 }
 
+// ── 허용 범위 — middleware.ts 의 PUBLIC_IMAGE_HOST_RE 와 같은 도메인 ──
+const ALLOWED_IMAGE_HOST_RE = /(^|\.)alicdn\.com$/i;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
+
+function isAllowedImageUrl(raw: string): boolean {
+  try {
+    const target = new URL(raw);
+    return target.protocol === 'https:' && ALLOWED_IMAGE_HOST_RE.test(target.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
@@ -51,12 +64,18 @@ export async function GET(request: NextRequest) {
       return new NextResponse('Image URL is required', { status: 400 });
     }
 
+    // ── 허용 주소: https · 상품 사진 CDN 만 (로그인한 사람도 같다) ──
+    //   아무 주소나 받으면 서버가 내부 주소를 대신 읽어 주고, HTML 을 이 사이트 주소로 내보내게 된다
+    if (!isAllowedImageUrl(imageUrl)) {
+      return new NextResponse('Image host is not allowed', { status: 403 });
+    }
+
     // ── 1) 썸네일 변형 먼저 (가능한 경우) ──
     let response: Response | null = null;
     const variant = resizedVariant(imageUrl, width);
     if (variant) {
       try {
-        const r = await fetch(variant, { headers: FETCH_HEADERS });
+        const r = await fetch(variant, { headers: FETCH_HEADERS, redirect: 'error' });
         if (r.ok) response = r;
       } catch {
         // 변형 실패 → 아래에서 원본
@@ -65,14 +84,18 @@ export async function GET(request: NextRequest) {
 
     // ── 2) 원본 ──
     if (!response) {
-      response = await fetch(imageUrl, { headers: FETCH_HEADERS });
+      response = await fetch(imageUrl, { headers: FETCH_HEADERS, redirect: 'error' });
       if (!response.ok) {
         console.error('Failed to fetch image:', imageUrl, 'Status:', response.status, response.statusText);
         return new NextResponse('Failed to fetch image', { status: response.status });
       }
     }
 
-    const contentType = response.headers.get('content-type') || 'image/jpeg';
+    // 그림만 돌려준다 (HTML · SVG 는 이 사이트 주소에서 스크립트로 돌 수 있다)
+    const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
+      return new NextResponse('Not an image', { status: 415 });
+    }
     const imageBuffer = await response.arrayBuffer();
 
     return new NextResponse(imageBuffer, {
@@ -82,6 +105,8 @@ export async function GET(request: NextRequest) {
         'Cache-Control': 'public, max-age=31536000',
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
       },
     });
   } catch (error) {

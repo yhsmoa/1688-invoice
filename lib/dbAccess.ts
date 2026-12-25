@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from './supabase';
+import { codeAttemptOf, codeAttemptLockedResponse } from './codeAttemptGuard';
 
 // ============================================================
 // DB 관리 메뉴 접근 권한 검증 (서버 전용)
@@ -98,6 +99,12 @@ export async function verifyDbAccessCode(
 }
 
 /**
+ * 틀린 코드로 센다 — 코드가 없거나(401) 권한이 없는 코드(403). 서버 오류(500)는 세지 않는다.
+ * 횟수 제한은 lib/codeAttemptGuard.ts (출퇴근 조회 · 직원관리 잠금 해제와 한 한도를 나눠 쓴다)
+ */
+export const isWrongCode = (result: DbAccessResult): boolean => !result.ok && (result.status === 401 || result.status === 403);
+
+/**
  * guardDbRoute 와 같은 검증이지만 통과 시 직원 id 를 돌려준다.
  * 기록을 남기는 라우트(무역계좌 등)가 created_by 에 쓴다.
  *
@@ -109,8 +116,12 @@ export async function requireDbAccess(
   request: NextRequest,
   scope: DbAccessScope = 'db',
 ): Promise<{ ok: true; employeeId: string } | { ok: false; response: NextResponse }> {
+  const attempt = await codeAttemptOf(request);
+  if (attempt.locked) return { ok: false, response: codeAttemptLockedResponse() };
+
   const result = await verifyDbAccessCode(request.headers.get(DB_ACCESS_HEADER), scope);
   if (result.ok && result.employeeId) return { ok: true, employeeId: result.employeeId };
+  if (isWrongCode(result)) attempt.recordFailure();
   return {
     ok: false,
     response: NextResponse.json({ success: false, error: result.error ?? '접근 권한이 없습니다.' }, { status: result.status }),
@@ -129,7 +140,11 @@ export async function guardDbRoute(
   request: NextRequest,
   scope: DbAccessScope = 'db',
 ): Promise<NextResponse | null> {
+  const attempt = await codeAttemptOf(request);
+  if (attempt.locked) return codeAttemptLockedResponse();
+
   const result = await verifyDbAccessCode(request.headers.get(DB_ACCESS_HEADER), scope);
   if (result.ok) return null;
+  if (isWrongCode(result)) attempt.recordFailure();
   return NextResponse.json({ success: false, error: result.error }, { status: result.status });
 }

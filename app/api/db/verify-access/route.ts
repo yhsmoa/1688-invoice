@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isDbAccessScope, verifyDbAccessCode } from '../../../../lib/dbAccess';
+import { isDbAccessScope, isWrongCode, verifyDbAccessCode } from '../../../../lib/dbAccess';
+import { codeAttemptOf, codeAttemptLockedResponse } from '../../../../lib/codeAttemptGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,9 +27,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '알 수 없는 접근 범위입니다.' }, { status: 400 });
     }
 
+    // 틀린 코드를 여러 번 넣으면 잠근다 (lib/codeAttemptGuard.ts)
+    const attempt = await codeAttemptOf(request);
+    if (attempt.locked) return codeAttemptLockedResponse();
+
     const result = await verifyDbAccessCode(body?.code, scope);
 
     if (!result.ok) {
+      if (isWrongCode(result)) attempt.recordFailure();
       return NextResponse.json({ success: false, error: result.error }, { status: result.status });
     }
 

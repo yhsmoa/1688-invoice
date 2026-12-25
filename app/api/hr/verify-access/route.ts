@@ -9,6 +9,7 @@ import {
   isHttpsRequest,
   verifySessionToken,
 } from '../../../../lib/session';
+import { codeAttemptOf, codeAttemptLockedResponse } from '../../../../lib/codeAttemptGuard';
 
 // ============================================================
 // POST /api/hr/verify-access
@@ -22,6 +23,10 @@ import {
 // ============================================================
 export async function POST(request: NextRequest) {
   try {
+    // 틀린 코드를 여러 번 넣으면 잠근다 (lib/codeAttemptGuard.ts)
+    const attempt = await codeAttemptOf(request);
+    if (attempt.locked) return codeAttemptLockedResponse();
+
     const body = await request.json();
     const { code } = body;
 
@@ -40,6 +45,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error || !data) {
+      attempt.recordFailure();
       return NextResponse.json(
         { success: false, error: '코드가 일치하는 직원이 없습니다.' },
         { status: 401 }
@@ -48,6 +54,7 @@ export async function POST(request: NextRequest) {
 
     // access_authorization 확인
     if (!data.access_authorization) {
+      attempt.recordFailure();
       return NextResponse.json(
         { success: false, error: '접근 권한이 없습니다.' },
         { status: 403 }

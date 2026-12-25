@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
 import { EMPLOYEE_IMAGE_COLUMN_NAMES } from '../../../../lib/hrEmployeeImages';
 import { isPayCycle } from '../../../../lib/payCycle';
-import { codeFromIdentification } from '../../../../lib/employeeCode';
+import { codeFromIdentification, isOwnerRole, withoutEmployeeCode } from '../../../../lib/employeeCode';
 
 // 요청 정보를 쓰지 않는 GET 은 Next.js 가 빌드 시점에 정적 캐시하므로,
 // 배포 이후 추가된 데이터가 재배포 전까지 반영되지 않는다 → 매 요청 조회로 고정.
@@ -21,7 +21,8 @@ export async function GET() {
 
     if (error) throw error;
 
-    return NextResponse.json({ success: true, data: data || [] });
+    // 코드(로그인 · 잠금 해제에 쓰는 값)는 화면으로 내보내지 않는다 — 바꾸는 길은 /api/hr/employees/[id]/code
+    return NextResponse.json({ success: true, data: (data || []).map(withoutEmployeeCode) });
 
   } catch (error) {
     console.error('직원 목록 조회 오류:', error);
@@ -51,6 +52,11 @@ export async function POST(request: NextRequest) {
 
     // 이미지 경로 칼럼은 /api/hr/employees/[id]/images 에서만 쓴다
     for (const col of EMPLOYEE_IMAGE_COLUMN_NAMES) delete rest[col];
+
+    // 직책 '기업'(DB 관리 · 무역계좌 권한)은 이 화면으로 만들 수 없다
+    if (isOwnerRole(rest.role)) {
+      return NextResponse.json({ success: false, error: "직책 '기업' 은 여기서 지정할 수 없습니다." }, { status: 403 });
+    }
 
     // 빈 문자열("")을 전부 null로 변환 (PostgreSQL date/number 등 타입 호환)
     for (const key of Object.keys(rest)) {
@@ -83,7 +89,7 @@ export async function POST(request: NextRequest) {
 
     if (error) throw error;
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({ success: true, data: withoutEmployeeCode(data) });
 
   } catch (error) {
     console.error('직원 추가 오류:', error);

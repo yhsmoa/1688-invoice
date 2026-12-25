@@ -43,6 +43,17 @@ export function codeFromIdentification(identification: string | null | undefined
     : identification;
 }
 
+/** 직원 행에서 코드를 뺀 사본 — 화면으로 내보내는 응답에 쓴다 (코드는 어떤 화면에도 보여 주지 않는다) */
+export function withoutEmployeeCode<T extends Record<string, unknown>>(row: T): Omit<T, 'code'> {
+  const { code: _code, ...rest } = row;
+  void _code;
+  return rest;
+}
+
+/** 직책 '기업' — DB 관리 · 무역계좌 권한을 여는 직책 (lib/dbAccess.ts). 직원관리 화면으로는 줄 수 없다 */
+export const OWNER_ROLE = '기업';
+export const isOwnerRole = (role: unknown): boolean => role === OWNER_ROLE;
+
 // ============================================================
 // 변경
 // ============================================================
