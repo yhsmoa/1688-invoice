@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import EmployeeFormFields from './EmployeeFormFields';
 import EmployeeImageSlot from './EmployeeImageSlot';
+import EmployeeCodeReset from './EmployeeCodeReset';
 import { useImageChanges } from '../hooks/useImageChanges';
 import {
   applyImageChanges,
@@ -28,6 +29,7 @@ import '../EmployeeManagement.css';
 // 직원 상세 슬라이드 (오른쪽에서 슬라이드인)
 //   보기: 사진·신분증 썸네일(클릭 시 원본 새 탭) + 정보
 //   수정: 사진 교체/삭제 + 입력 필드 → [저장] 시 ① 정보 PUT ② 이미지 변경 적용
+//   보기 모드 맨 아래: 코드(8자리) 재설정 — components/EmployeeCodeReset
 //   이미지는 열 때마다 signed URL 을 새로 받는다 (만료형)
 // ============================================================
 interface EmployeeDetailSlideProps {
@@ -201,6 +203,11 @@ const EmployeeDetailSlide: React.FC<EmployeeDetailSlideProps> = ({ employee, onC
                   <span className="em-detail-value">{formatValue(field, employee[field])}</span>
                 </div>
               ))}
+              {/* 코드(8자리) 다시 정하기 — 값은 보여 주지 않는다 */}
+              <EmployeeCodeReset
+                employeeId={employee.id}
+                employeeName={employee.name_kr || employee.name || ''}
+              />
             </div>
           )}
         </div>

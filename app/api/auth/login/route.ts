@@ -7,6 +7,8 @@ import {
   createSessionToken,
   isHttpsRequest,
 } from '../../../../lib/session';
+import { EMPLOYEE_CODE_LENGTH } from '../../../../lib/employeeCode';
+import { clientIpOf, createFailureLimiter } from '../../../../lib/failureLimiter';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,45 +28,18 @@ export const dynamic = 'force-dynamic';
 
 const EMPLOYEE_TABLE = 'invoiceManager_employees';
 const WORKING_STATUS = 'WORKING';
-const CODE_LENGTH = 8;
+const CODE_LENGTH = EMPLOYEE_CODE_LENGTH;
 
-// ── 시도 제한 ──
+// ── 시도 제한 (lib/failureLimiter.ts) ──
 const MAX_FAILURES = 10;
 const LOCK_WINDOW_MS = 10 * 60 * 1000;
-/** 기록이 이 개수를 넘으면 지난 기록을 치운다 (메모리 보호) */
-const FAILURE_MAP_SWEEP_SIZE = 5000;
-
-interface FailureRecord { count: number; resetAt: number }
-const failures = new Map<string, FailureRecord>();
-
-/** Railway 프록시가 붙여 주는 실제 접속 IP (없으면 한 묶음으로 센다) */
-const clientKey = (request: NextRequest) =>
-  request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-
-function isLocked(key: string, now: number): boolean {
-  const rec = failures.get(key);
-  if (!rec) return false;
-  if (rec.resetAt <= now) {
-    failures.delete(key);
-    return false;
-  }
-  return rec.count >= MAX_FAILURES;
-}
-
-function recordFailure(key: string, now: number) {
-  if (failures.size > FAILURE_MAP_SWEEP_SIZE) {
-    failures.forEach((rec, k) => { if (rec.resetAt <= now) failures.delete(k); });
-  }
-  const rec = failures.get(key);
-  if (rec && rec.resetAt > now) rec.count += 1;
-  else failures.set(key, { count: 1, resetAt: now + LOCK_WINDOW_MS });
-}
+const limiter = createFailureLimiter({ maxFailures: MAX_FAILURES, windowMs: LOCK_WINDOW_MS });
 
 export async function POST(request: NextRequest) {
-  const key = clientKey(request);
+  const key = clientIpOf(request);
   const now = Date.now();
 
-  if (isLocked(key, now)) {
+  if (limiter.isLocked(key, now)) {
     return NextResponse.json(
       { success: false, code: 'LOCKED', error: '여러 번 틀렸습니다. 10분 뒤에 다시 시도해주세요.' },
       { status: 429 },
@@ -76,7 +51,7 @@ export async function POST(request: NextRequest) {
     const code = typeof body?.code === 'string' ? body.code.trim() : '';
 
     if (code.length !== CODE_LENGTH) {
-      recordFailure(key, now);
+      limiter.recordFailure(key, now);
       return NextResponse.json({ success: false, code: 'INVALID', error: '코드가 올바르지 않습니다.' }, { status: 401 });
     }
 
@@ -90,7 +65,7 @@ export async function POST(request: NextRequest) {
     if (error) throw error;
 
     if (!data) {
-      recordFailure(key, now);
+      limiter.recordFailure(key, now);
       return NextResponse.json({ success: false, code: 'INVALID', error: '코드가 올바르지 않습니다.' }, { status: 401 });
     }
 
@@ -110,7 +85,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    failures.delete(key);
+    limiter.clear(key);
     const res = NextResponse.json({ success: true });
     res.cookies.set(SESSION_COOKIE, token, authCookieOptions(sessionSecondsLeft(), isHttpsRequest(request)));
     return res;

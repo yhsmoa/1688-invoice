@@ -95,6 +95,12 @@ Login (required in production): `SESSION_SECRET` (32+ chars) signs the login coo
 
 **Access control** (`middleware.ts`): every page and every `/api/*` is blocked by default. Staff log in at `/login` with their 8-digit employee code (`invoiceManager_employees.code`, `status='WORKING'`). New API routes are login-protected automatically; only add a path to the lists in `middleware.ts` when it must be reachable without login (`PUBLIC_API`), by another server with `x-service-key` = `WOW_SERVICE_KEY` (`SERVICE_API`, currently the rocket server's read of `/api/ft/storage/wow*`), or by staff without the HR unlock (`HR_OPEN_TO_STAFF`). Everything else under `/api/hr/` also needs the `inv_hr` cookie issued by `/api/hr/verify-access`.
 
+**Employee code (2026-12-25)** — one 8-digit code per employee does three jobs: login, attendance scan, and the HR/DB unlock. All three look up "the one employee with this code", so codes must be unique. Rules and the only write path live in `lib/employeeCode.ts` (`changeEmployeeCode`): 8 digits, not used by another employee (resigned included), not the initial code derived from the ID number (`codeFromIdentification` — anyone who knows the ID number knows that code).
+- Self-service: `POST /api/auth/change-code` `{ currentCode, newCode }` — always changes the logged-in employee, requires the current code, locks after 5 wrong tries per employee/IP for 10 minutes (`lib/failureLimiter.ts`, shared with login). UI: `component/ChangeCodeModal.tsx`, opened from the top menu [코드 변경] and the mobile home.
+- Admin reset: `PUT /api/hr/employees/[id]/code` `{ newCode }` — under `/api/hr/`, so it needs the HR unlock. UI: `app/hr/employees/components/EmployeeCodeReset.tsx` at the bottom of the employee detail slide. The current code is never shown or returned.
+- `PUT /api/hr/employees/[id]` still ignores `code`. Changing a code does not end the current login (the cookie is signed with the employee id).
+- `MIGRATION_EMPLOYEE_CODE_UNIQUE.sql` adds a partial unique index on `code`. The API works without it (it pre-checks duplicates) but only the index closes the race between two simultaneous changes.
+
 Optional (only for the mobile wow box split, `lib/rocketWow.ts`): `ROCKET_URL` (immongRK_scan server address), `WOW_SERVICE_KEY` (shared key, 32+ chars, same value as the rocket server's env of the same name). When either is absent the split request is refused with a settings error; nothing else is affected.
 
 ## From `.cursor/rules/cursor-main-rule.mdc`

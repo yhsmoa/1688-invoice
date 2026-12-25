@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
 import { EMPLOYEE_IMAGE_COLUMN_NAMES } from '../../../../lib/hrEmployeeImages';
 import { isPayCycle } from '../../../../lib/payCycle';
+import { codeFromIdentification } from '../../../../lib/employeeCode';
 
 // 요청 정보를 쓰지 않는 GET 은 Next.js 가 빌드 시점에 정적 캐시하므로,
 // 배포 이후 추가된 데이터가 재배포 전까지 반영되지 않는다 → 매 요청 조회로 고정.
@@ -67,11 +68,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // identification 뒤 8자리를 code로 자동 생성 (X → 1 변환 포함)
-    const identification = rest.identification as string | null;
-    const generatedCode = identification && identification.length >= 8
-      ? identification.slice(-8).replace(/X/gi, '1')
-      : identification ?? null;
+    // identification 뒤 8자리를 code로 자동 생성 (X → 1 변환 포함) — 규칙은 lib/employeeCode.ts
+    const generatedCode = codeFromIdentification(rest.identification as string | null);
 
     const { data, error } = await supabase
       .from('invoiceManager_employees')

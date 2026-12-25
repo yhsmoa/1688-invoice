@@ -368,6 +368,80 @@
   word-break: break-all;
 }
 
+/* ── 코드(8자리) 재설정 — 보기 모드 맨 아래 (components/EmployeeCodeReset) ── */
+.em-code-reset {
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.em-code-reset-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.em-code-reset-desc {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #64748b;
+}
+
+.em-code-reset-row {
+  display: flex;
+  gap: 8px;
+}
+
+.em-code-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  background: #ffffff;
+  color: #1e293b;
+}
+
+.em-code-input:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.em-code-reset-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.em-code-reset-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.em-code-reset-msg {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.em-code-reset-msg.is-error { color: #dc2626; }
+.em-code-reset-msg.is-done { color: #15803d; }
+
 /* ── 수정/추가 폼 ── */
 .em-edit-form,
 .em-add-form {

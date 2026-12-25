@@ -7,6 +7,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useSidebar } from '../contexts/SidebarContext';
 import { useTranslation } from 'react-i18next';
 import BarcodePrintModal from './BarcodePrintModal';
+import ChangeCodeModal from './ChangeCodeModal';
 import { logout } from '../app/login/hooks/logout';
 import './TopsideMenu.css';
 
@@ -19,6 +20,8 @@ const TopsideMenu: React.FC = () => {
   const isBarcodePage = pathname === '/barcode-scan';
   // [BARCODE] — 바코드 자동 출력 모달 (어느 페이지에서나)
   const [isBarcodePrintOpen, setIsBarcodePrintOpen] = useState(false);
+  // [코드 변경] — 로그인한 직원이 자기 코드(8자리)를 바꾸는 창
+  const [isChangeCodeOpen, setIsChangeCodeOpen] = useState(false);
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     changeLanguage(e.target.value);
@@ -68,6 +71,16 @@ const TopsideMenu: React.FC = () => {
               <option value="zh">🇨🇳 中文</option>
             </select>
           </div>
+          {/* 코드 변경 — 상단 줄이 넘치지 않게 아이콘만 (이름은 title · aria-label) */}
+          <button
+            type="button"
+            className="logout-btn change-code-btn"
+            onClick={() => setIsChangeCodeOpen(true)}
+            title={t('codeChange.open')}
+            aria-label={t('codeChange.open')}
+          >
+            🔑
+          </button>
           <button type="button" className="logout-btn" onClick={logout}>
             {t('login.logout')}
           </button>
@@ -75,6 +88,7 @@ const TopsideMenu: React.FC = () => {
       </div>
 
       <BarcodePrintModal isOpen={isBarcodePrintOpen} onClose={() => setIsBarcodePrintOpen(false)} />
+      <ChangeCodeModal isOpen={isChangeCodeOpen} onClose={() => setIsChangeCodeOpen(false)} />
     </header>
   );
 };

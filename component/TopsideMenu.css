@@ -176,6 +176,12 @@
   transition: all 0.2s ease;
 }
 
+/* 코드 변경 — 모양은 .logout-btn 그대로, 아이콘 하나라 폭만 줄인다 */
+.change-code-btn {
+  padding: 0 10px;
+  font-size: 15px;
+}
+
 .logout-btn:hover {
   background: #f4f4f5;
   color: #18181b;

@@ -13,6 +13,29 @@
     "errConfig": "服务器未配置登录，请联系管理员。",
     "errServer": "服务器出错，请稍后再试。"
   },
+  "codeChange": {
+    "open": "修改代码",
+    "title": "修改我的代码",
+    "desc": "修改登录和打卡使用的8位代码。请设置别人不容易猜到的数字。",
+    "current": "当前代码",
+    "new": "新代码（8位数字）",
+    "confirm": "再次输入新代码",
+    "submit": "修改",
+    "submitting": "修改中...",
+    "cancel": "取消",
+    "close": "确定",
+    "done": "代码已修改。",
+    "doneHint": "当前登录不受影响。下次登录和打卡请使用新代码。",
+    "errMismatch": "两次输入的新代码不一致。",
+    "errFormat": "新代码必须是8位数字。",
+    "errWrongCurrent": "当前代码不正确。",
+    "errSame": "与当前代码相同，请设置其他代码。",
+    "errDefault": "不能使用最初的代码（证件号码后8位）。",
+    "errDuplicate": "该代码已被其他员工使用，请设置其他代码。",
+    "errLocked": "错误次数过多，请10分钟后再试。",
+    "errLogin": "登录已失效，请重新登录后再试。",
+    "errServer": "服务器出错，请稍后再试。"
+  },
   "orderAging": {
     "loading": "正在加载天数…",
     "error": "天数加载失败，请刷新页面。",
@@ -1478,6 +1501,23 @@
         "processFailed": "图片处理失败，请换一张图片重新上传。",
         "uploadFailed": "以下图片保存失败：{{kinds}}",
         "addedButFailed": "员工已添加，但以下图片保存失败：{{kinds}}\n请在详情页重新上传。"
+      },
+      "codeReset": {
+        "title": "重置代码",
+        "desc": "为该员工重新设置登录和打卡代码（8位）。当前代码不会显示。",
+        "new": "新代码8位",
+        "confirmInput": "再次输入",
+        "save": "重置",
+        "confirm": "将修改 {{name}} 的代码。\n当前使用的代码将立即失效。是否继续？",
+        "done": "代码已修改，请将新代码告知员工。",
+        "errMismatch": "两次输入的代码不一致。",
+        "errFormat": "代码必须是8位数字。",
+        "errSame": "与当前代码相同。",
+        "errDefault": "不能使用证件号码后8位。",
+        "errDuplicate": "该代码已被其他员工使用。",
+        "errNotFound": "员工信息已变更，请刷新列表后再试。",
+        "errLocked": "需要确认访问代码，请刷新页面后再试。",
+        "errServer": "服务器发生错误。"
       }
     }
   },
@@ -2185,6 +2225,7 @@
         "doneAll": "已在 {{location}} 上架 {{qty}}个 — 请扫描下一个标签。",
         "unsure": "网络中断，无法确认是否已保存。\n请点[刷新]确认未上架数量后再操作。"
       }
-    }
+    },
+    "codeChangeDesc": "修改登录和打卡用的8位代码"
   }
 }

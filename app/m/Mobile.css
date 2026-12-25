@@ -82,6 +82,13 @@
   box-shadow: 0 2px 10px rgba(23, 22, 26, 0.04);
 }
 .mob-menu-btn:active { background: #f1f0f5; }
+/* 링크가 아닌 메뉴(창을 여는 버튼) — 모양은 .mob-menu-btn 그대로, 버튼 기본값만 맞춘다 */
+.mob-menu-action {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .mob-menu-icon { font-size: 26px; }
 .mob-menu-desc { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: #6b6a72; }
 
