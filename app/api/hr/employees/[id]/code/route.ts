@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 //
 //   이 경로는 /api/hr/ 아래라 middleware.ts 가 로그인 + 직원관리 잠금 해제(inv_hr)를 확인한다
 //   — 접근 권한(access_authorization)이 있는 사람만 부를 수 있다.
-//   규칙(8자리 숫자 · 다른 직원과 겹치지 않음 · 처음 코드로 되돌리지 않음)은 lib/employeeCode.ts
+//   규칙(숫자 8자리 이상 · 다른 직원과 겹치지 않음 · 처음 코드로 되돌리지 않음)은 lib/employeeCode.ts
 //
 //   응답에 코드를 싣지 않는다. 새 코드는 관리자가 직원에게 직접 알려 준다.
 //
@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 // ── 실패 사유 → HTTP 상태 · 문구 (화면은 code 로 번역 문구를 고른다) ──
 //   WRONG_CURRENT 는 본인 변경에서만 나온다 (여기서는 지금 코드를 받지 않는다)
 const FAILURE_RESPONSES: Record<ChangeCodeFailure, { status: number; error: string }> = {
-  FORMAT: { status: 400, error: '코드는 숫자 8자리여야 합니다.' },
+  FORMAT: { status: 400, error: '코드는 숫자 8자리 이상이어야 합니다.' },
   NOT_FOUND: { status: 404, error: '직원을 찾을 수 없습니다. 목록을 새로고침한 뒤 다시 시도해주세요.' },
   WRONG_CURRENT: { status: 409, error: '그사이 코드가 바뀌었습니다. 다시 시도해주세요.' },
   SAME: { status: 400, error: '지금 코드와 같습니다.' },

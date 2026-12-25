@@ -3,7 +3,7 @@ import { supabase } from '../../../../../lib/supabase';
 
 // ============================================================
 // POST /api/hr/attendance/lookup
-// 8자리 코드로 직원 조회 + 오늘 출근 기록 상태 반환
+// 직원 코드(숫자 8자리 이상)로 직원 조회 + 오늘 출근 기록 상태 반환
 // Body: { code: string, date: string (YYYY-MM-DD) }
 // Returns: { employee: { id, name, name_kr }, record: { id, clock_in, clock_out } | null }
 // ============================================================

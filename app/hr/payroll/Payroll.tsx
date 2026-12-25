@@ -19,6 +19,7 @@ import {
   PAYROLL_SPANS,
   type PayrollSpan,
 } from '../../../lib/payrollPeriod';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength, toEmployeeCodeDigits } from '../../../lib/employeeCodeRules';
 import './Payroll.css';
 
 // ============================================================
@@ -284,10 +285,10 @@ const Payroll: React.FC = () => {
   };
 
   // ============================================================
-  // ⑤ 잠금 해제: 8자리 코드 검증 (verify-access 재사용)
+  // ⑤ 잠금 해제: 접근 코드 검증 (verify-access 재사용 · 길이 규칙은 lib/employeeCodeRules.ts)
   // ============================================================
   const handleVerify = async () => {
-    if (lockCode.length !== 8 || isVerifying) return;
+    if (!isEmployeeCodeLength(lockCode) || isVerifying) return;
     setIsVerifying(true);
     setLockError('');
     try {
@@ -737,20 +738,19 @@ const Payroll: React.FC = () => {
             <div className="pr-lock-card">
               <div className="pr-lock-icon">🔒</div>
               <h2 className="pr-lock-title">급여장부</h2>
-              <p className="pr-lock-desc">접근 코드 8자리를 입력해주세요</p>
+              <p className="pr-lock-desc">접근 코드를 입력해주세요</p>
               <input
                 ref={lockInputRef}
                 type="password"
                 className={`pr-lock-input ${lockError ? 'error' : ''}`}
                 value={lockCode}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/[^0-9]/g, '');
-                  if (val.length <= 8) setLockCode(val);
+                  setLockCode(toEmployeeCodeDigits(e.target.value));
                   setLockError('');
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && handleVerify()}
                 placeholder="••••••••"
-                maxLength={8}
+                maxLength={EMPLOYEE_CODE_MAX_LENGTH}
                 autoFocus
                 autoComplete="off"
               />
@@ -758,7 +758,7 @@ const Payroll: React.FC = () => {
               <button
                 className="pr-lock-btn"
                 onClick={handleVerify}
-                disabled={lockCode.length !== 8 || isVerifying}
+                disabled={!isEmployeeCodeLength(lockCode) || isVerifying}
               >
                 {isVerifying ? '확인 중...' : '확인'}
               </button>

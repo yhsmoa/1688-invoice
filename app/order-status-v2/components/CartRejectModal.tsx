@@ -1,19 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength } from '../../../lib/employeeCodeRules';
 
 // ============================================================
 // CartRejectModal — [신규주문 상황] 카트 [반려] 확인
 //
 //   auto-1688-order 프로그램 [반려] 와 같은 흐름: 패스워드 입력 → status 'ORDER' → 'NEW'
-//   패스워드 = 직원 접근 코드 8자리 (직책 '기업' · '매니저', lib/dbAccess.ts scope 'cartReject')
+//   패스워드 = 직원 접근 코드(숫자 8자리 이상) (직책 '기업' · '매니저', lib/dbAccess.ts scope 'cartReject')
 //     · 반려할 때마다 입력 — sessionStorage 에 저장하지 않는다
 //     · 검증은 서버(/api/ft/new-orders/reject)가 한다
 // ============================================================
 
 // lib/dbAccess.ts DB_ACCESS_HEADER 와 같은 값 (서버 모듈이라 클라이언트에서 import 하지 않음)
 const ACCESS_HEADER = 'x-db-access-code';
-const CODE_LENGTH = 8;
+// 코드 길이 규칙은 lib/employeeCodeRules.ts (숫자 8자리 이상)
 
 export interface RejectTarget {
   id: string;
@@ -40,7 +41,7 @@ const CartRejectModal: React.FC<CartRejectModalProps> = ({ target, onClose, onRe
   // ============================================================
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (code.length !== CODE_LENGTH || submitting) return;
+    if (!isEmployeeCodeLength(code) || submitting) return;
 
     setSubmitting(true);
     setError(null);
@@ -98,11 +99,11 @@ const CartRejectModal: React.FC<CartRejectModalProps> = ({ target, onClose, onRe
           type="password"
           inputMode="numeric"
           autoComplete="off"
-          maxLength={CODE_LENGTH}
+          maxLength={EMPLOYEE_CODE_MAX_LENGTH}
           value={code}
           autoFocus
           onChange={(e) => {
-            setCode(e.target.value.slice(0, CODE_LENGTH));
+            setCode(e.target.value.slice(0, EMPLOYEE_CODE_MAX_LENGTH));
             setError(null);
           }}
           onKeyDown={(e) => {
@@ -119,7 +120,7 @@ const CartRejectModal: React.FC<CartRejectModalProps> = ({ target, onClose, onRe
           <button
             type="submit"
             className="os-v2-reject-btn os-v2-reject-btn--danger"
-            disabled={code.length !== CODE_LENGTH || submitting}
+            disabled={!isEmployeeCodeLength(code) || submitting}
           >
             {submitting ? '반려 중...' : '반려'}
           </button>

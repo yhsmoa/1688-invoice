@@ -1,9 +1,11 @@
 import { supabase } from './supabase';
+import { INITIAL_CODE_LENGTH, isEmployeeCodeFormat } from './employeeCodeRules';
 
 // ============================================================
 // 직원 코드 (invoiceManager_employees.code) — 규칙과 변경
 //
-//   코드는 8자리 숫자이고 직원마다 달라야 한다. 한 코드가 세 가지 일을 한다:
+//   코드는 숫자 8자리 이상이고 직원마다 달라야 한다 (길이 · 형식 규칙은 lib/employeeCodeRules.ts).
+//   한 코드가 세 가지 일을 한다:
 //     · 로그인            /api/auth/login
 //     · 출퇴근 스캔        /api/hr/attendance/lookup
 //     · 잠금 해제          /api/hr/verify-access · lib/dbAccess.ts
@@ -23,9 +25,6 @@ import { supabase } from './supabase';
 
 const EMPLOYEE_TABLE = 'invoiceManager_employees';
 
-export const EMPLOYEE_CODE_LENGTH = 8;
-const CODE_FORMAT_RE = /^\d{8}$/;
-
 /** Postgres unique_violation — 유일 인덱스가 중복을 막았을 때 */
 const PG_UNIQUE_VIOLATION = '23505';
 
@@ -33,17 +32,14 @@ const PG_UNIQUE_VIOLATION = '23505';
 // 규칙 (순수 함수)
 // ============================================================
 
-/** 8자리 숫자인지 */
-export const isEmployeeCodeFormat = (code: string): boolean => CODE_FORMAT_RE.test(code);
-
 /**
  * 신분증 번호 → 처음 코드 (뒤 8자리, X 는 1 로)
  *   8자리보다 짧으면 번호 그대로, 없으면 null — 직원 추가(POST /api/hr/employees)의 기존 규칙
  */
 export function codeFromIdentification(identification: string | null | undefined): string | null {
   if (!identification) return null;
-  return identification.length >= EMPLOYEE_CODE_LENGTH
-    ? identification.slice(-EMPLOYEE_CODE_LENGTH).replace(/X/gi, '1')
+  return identification.length >= INITIAL_CODE_LENGTH
+    ? identification.slice(-INITIAL_CODE_LENGTH).replace(/X/gi, '1')
     : identification;
 }
 
@@ -51,7 +47,7 @@ export function codeFromIdentification(identification: string | null | undefined
 // 변경
 // ============================================================
 export type ChangeCodeFailure =
-  | 'FORMAT' // 8자리 숫자가 아님
+  | 'FORMAT' // 숫자 8자리 이상이 아님
   | 'NOT_FOUND' // 그 직원이 없음
   | 'WRONG_CURRENT' // 지금 코드가 틀림 (본인 변경)
   | 'SAME' // 지금 코드와 같음

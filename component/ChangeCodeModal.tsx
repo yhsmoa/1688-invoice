@@ -2,20 +2,20 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength, toEmployeeCodeDigits } from '../lib/employeeCodeRules';
 import './ChangeCodeModal.css';
 
 // ============================================================
-// ChangeCodeModal — 로그인한 직원이 자기 코드(8자리)를 바꾼다
+// ChangeCodeModal — 로그인한 직원이 자기 코드(숫자 8자리 이상)를 바꾼다
 //
 //   PC 상단 메뉴(component/TopsideMenu.tsx)와 모바일 홈(app/m/page.tsx)의 [코드 변경] 이 연다.
 //   지금 코드 · 새 코드 · 새 코드 확인 → POST /api/auth/change-code
-//   규칙과 중복 확인은 서버(lib/employeeCode.ts)가 한다 — 여기서는 자릿수 · 두 칸 일치만 미리 본다.
+//   규칙과 중복 확인은 서버(lib/employeeCode.ts)가 한다 — 여기서는 길이(lib/employeeCodeRules.ts) · 두 칸 일치만 미리 본다.
 //
 //   코드는 로그인 · 출퇴근 · 잠금 해제에 같이 쓰인다. 바꿔도 지금 로그인은 유지되고,
 //   다음 로그인 · 출퇴근부터 새 코드를 쓴다 (완료 화면에 안내).
 // ============================================================
 
-const CODE_LENGTH = 8;
 const CHANGE_CODE_API = '/api/auth/change-code';
 
 /** 서버 응답 code → 번역 키 (모르는 값은 errServer) */
@@ -29,9 +29,6 @@ const ERROR_KEYS: Record<string, string> = {
   NOT_FOUND: 'codeChange.errLogin',
   LOGIN_REQUIRED: 'codeChange.errLogin',
 };
-
-/** 숫자만 · 최대 8자리 */
-const toCodeInput = (raw: string) => raw.replace(/\D/g, '').slice(0, CODE_LENGTH);
 
 export interface ChangeCodeModalProps {
   isOpen: boolean;
@@ -62,7 +59,7 @@ const ChangeCodeModal: React.FC<ChangeCodeModalProps> = ({ isOpen, onClose }) =>
   }, [isOpen]);
 
   const isFilled =
-    currentCode.length === CODE_LENGTH && newCode.length === CODE_LENGTH && confirmCode.length === CODE_LENGTH;
+    isEmployeeCodeLength(currentCode) && isEmployeeCodeLength(newCode) && isEmployeeCodeLength(confirmCode);
 
   // ============================================================
   // 저장
@@ -125,11 +122,11 @@ const ChangeCodeModal: React.FC<ChangeCodeModalProps> = ({ isOpen, onClose }) =>
         type="password"
         inputMode="numeric"
         autoComplete="off"
-        maxLength={CODE_LENGTH}
+        maxLength={EMPLOYEE_CODE_MAX_LENGTH}
         value={value}
         disabled={submitting}
         onChange={(e) => {
-          onChange(toCodeInput(e.target.value));
+          onChange(toEmployeeCodeDigits(e.target.value));
           setErrorKey(null);
         }}
         onKeyDown={handleKeyDown}

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopsideMenu from '../../../component/TopsideMenu';
 import LeftsideMenu from '../../../component/LeftsideMenu';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength, toEmployeeCodeDigits } from '../../../lib/employeeCodeRules';
 import './AttendanceScan.css';
 
 // ============================================================
@@ -138,7 +139,7 @@ const AttendanceScan: React.FC = () => {
   // 코드 입력 → 직원 조회
   // ============================================================
   const handleLookup = async () => {
-    if (codeInput.length !== 8) return;
+    if (!isEmployeeCodeLength(codeInput)) return;
     setIsLookingUp(true);
     setLookupError('');
     setEmployee(null);
@@ -285,21 +286,18 @@ const AttendanceScan: React.FC = () => {
                   className={`as-code-input ${lookupError ? 'error' : ''}`}
                   value={codeInput}
                   onChange={(e) => {
-                    const val = e.target.value.replace(/[^0-9]/g, '');
-                    if (val.length <= 8) {
-                      setCodeInput(val);
-                      setLookupError('');
-                    }
+                    setCodeInput(toEmployeeCodeDigits(e.target.value));
+                    setLookupError('');
                   }}
                   onKeyDown={handleKeyDown}
                   placeholder="••••••••"
-                  maxLength={8}
+                  maxLength={EMPLOYEE_CODE_MAX_LENGTH}
                   autoFocus
                   autoComplete="off"
                 />
                 {isLookingUp && <span className="as-input-spinner">⏳</span>}
               </div>
-              <p className="as-scanner-desc">8자리 코드 입력 후 Enter</p>
+              <p className="as-scanner-desc">코드 입력 후 Enter</p>
 
               {/* 오류 메시지 */}
               {lookupError && <p className="as-error-msg">{lookupError}</p>}

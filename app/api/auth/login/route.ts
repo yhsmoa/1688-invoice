@@ -7,7 +7,7 @@ import {
   createSessionToken,
   isHttpsRequest,
 } from '../../../../lib/session';
-import { EMPLOYEE_CODE_LENGTH } from '../../../../lib/employeeCode';
+import { isEmployeeCodeLength } from '../../../../lib/employeeCodeRules';
 import { clientIpOf, createFailureLimiter } from '../../../../lib/failureLimiter';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 // ============================================================
 // POST /api/auth/login
 //
-//   직원 코드(출퇴근·잠금 해제에 쓰는 8자리)로 로그인한다.
+//   직원 코드(출퇴근·잠금 해제에 쓰는 숫자 8자리 이상 — lib/employeeCodeRules.ts)로 로그인한다.
 //   통과 조건: invoiceManager_employees.code 일치 AND status = 'WORKING' (퇴사 처리하면 로그인 불가)
 //   통과하면 서명한 HttpOnly 쿠키 inv_session 을 심는다 (lib/session.ts · 매일 새벽 4시(한국 시간)에 만료)
 //
@@ -28,7 +28,6 @@ export const dynamic = 'force-dynamic';
 
 const EMPLOYEE_TABLE = 'invoiceManager_employees';
 const WORKING_STATUS = 'WORKING';
-const CODE_LENGTH = EMPLOYEE_CODE_LENGTH;
 
 // ── 시도 제한 (lib/failureLimiter.ts) ──
 const MAX_FAILURES = 10;
@@ -50,7 +49,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     const code = typeof body?.code === 'string' ? body.code.trim() : '';
 
-    if (code.length !== CODE_LENGTH) {
+    if (!isEmployeeCodeLength(code)) {
       limiter.recordFailure(key, now);
       return NextResponse.json({ success: false, code: 'INVALID', error: '코드가 올바르지 않습니다.' }, { status: 401 });
     }

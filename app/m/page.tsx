@@ -14,7 +14,7 @@ import './Mobile.css';
 //   · 와우출고 작업 — 박스 라벨 촬영 → 카드를 넘기며 찾음 · 부족 표시 → 작업완료
 //   머리 오른쪽의 [로그아웃] — 폰을 같이 쓸 때 다음 사람이 자기 코드로 들어오게
 //   · 재고 배치 — 주문번호 라벨 촬영 → 위치 · 수량 입력 → 배치 (PC 재고 › [작업중] 과 같은 일)
-//   · 코드 변경 — 자기 직원 코드(8자리)를 바꾼다 (component/ChangeCodeModal · PC 상단 메뉴와 같은 창)
+//   · 코드 변경 — 자기 직원 코드를 바꾼다 (component/ChangeCodeModal · PC 상단 메뉴와 같은 창)
 // ============================================================
 export default function MobileHomePage() {
   const { t } = useTranslation();

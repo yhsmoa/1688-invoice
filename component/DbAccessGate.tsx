@@ -4,13 +4,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import TopsideMenu from './TopsideMenu';
 import LeftsideMenu from './LeftsideMenu';
 import type { DbAccessScope } from '../lib/dbAccess';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength } from '../lib/employeeCodeRules';
 import './DbAccessGate.css';
 
 // ============================================================
 // DB 관리 메뉴 접근 잠금
 //
 //   주문 데이터 관리 / 물량관리 / 데이터베이스 관리 / 무역계좌 페이지를 감싼다.
-//   8자리 코드를 /api/db/verify-access 로 검증하고, 통과하면 children 을 렌더한다.
+//   직원 코드(숫자 8자리 이상)를 /api/db/verify-access 로 검증하고, 통과하면 children 을 렌더한다.
 //
 //   · scope 로 페이지별 권한 범위를 정한다 (lib/dbAccess.ts)
 //       'db'(기본) = 직책 '기업' / 'orders'(주문 데이터 관리) · 'volume'(물량관리) = '기업' · '매니저'
@@ -27,7 +28,7 @@ import './DbAccessGate.css';
 
 const STORAGE_KEY = 'db-access-code';
 const ACCESS_HEADER = 'x-db-access-code';
-const CODE_LENGTH = 8;
+// 코드 길이 규칙은 lib/employeeCodeRules.ts (숫자 8자리 이상)
 
 /** 저장된 접근 코드 (없으면 빈 문자열) */
 export function getDbAccessCode(): string {
@@ -113,7 +114,7 @@ const DbAccessGate: React.FC<DbAccessGateProps> = ({ children, title = 'DB 관�
 
   // ── 코드 입력 후 해제 ──
   const handleUnlock = useCallback(async () => {
-    if (code.length !== CODE_LENGTH || verifying) return;
+    if (!isEmployeeCodeLength(code) || verifying) return;
     setVerifying(true);
     setError(null);
     try {
@@ -144,16 +145,16 @@ const DbAccessGate: React.FC<DbAccessGateProps> = ({ children, title = 'DB 관�
             <div className="dbg-lock-card">
               <div className="dbg-lock-icon">🔒</div>
               <h2 className="dbg-lock-title">{title}</h2>
-              <p className="dbg-lock-desc">접근 코드 8자리를 입력해주세요</p>
+              <p className="dbg-lock-desc">접근 코드를 입력해주세요</p>
               <input
                 className="dbg-lock-input"
                 type="password"
                 inputMode="numeric"
-                maxLength={CODE_LENGTH}
+                maxLength={EMPLOYEE_CODE_MAX_LENGTH}
                 value={code}
                 autoFocus
                 onChange={(e) => {
-                  setCode(e.target.value.slice(0, CODE_LENGTH));
+                  setCode(e.target.value.slice(0, EMPLOYEE_CODE_MAX_LENGTH));
                   setError(null);
                 }}
                 onKeyDown={(e) => {
@@ -164,7 +165,7 @@ const DbAccessGate: React.FC<DbAccessGateProps> = ({ children, title = 'DB 관�
               <button
                 className="dbg-lock-btn"
                 onClick={handleUnlock}
-                disabled={code.length !== CODE_LENGTH || verifying}
+                disabled={!isEmployeeCodeLength(code) || verifying}
               >
                 {verifying ? '확인 중...' : '확인'}
               </button>

@@ -12,7 +12,7 @@ import {
 
 // ============================================================
 // POST /api/hr/verify-access
-// 8자리 코드로 접근 권한 검증
+// 직원 코드(숫자 8자리 이상)로 접근 권한 검증
 // code 컬럼 검색 + access_authorization=true 확인
 //
 // 통과하면 잠금 해제 쿠키 inv_hr 을 심는다 (lib/session.ts · 12시간).

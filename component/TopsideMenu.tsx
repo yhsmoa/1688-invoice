@@ -20,7 +20,7 @@ const TopsideMenu: React.FC = () => {
   const isBarcodePage = pathname === '/barcode-scan';
   // [BARCODE] — 바코드 자동 출력 모달 (어느 페이지에서나)
   const [isBarcodePrintOpen, setIsBarcodePrintOpen] = useState(false);
-  // [코드 변경] — 로그인한 직원이 자기 코드(8자리)를 바꾸는 창
+  // [코드 변경] — 로그인한 직원이 자기 코드를 바꾸는 창
   const [isChangeCodeOpen, setIsChangeCodeOpen] = useState(false);
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

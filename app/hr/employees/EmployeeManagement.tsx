@@ -16,12 +16,13 @@ import {
   formatBirthWithAge,
   type Employee,
 } from './utils/employeeFields';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength, toEmployeeCodeDigits } from '../../../lib/employeeCodeRules';
 import './EmployeeManagement.css';
 
 const ITEMS_PER_PAGE = 50;
 
 // ============================================================
-// 직원관리 — 잠금 해제(8자리 코드) → 목록 · 검색 · 상세 슬라이드 · 추가 모달
+// 직원관리 — 잠금 해제(접근 코드 — 길이 규칙은 lib/employeeCodeRules.ts) → 목록 · 검색 · 상세 슬라이드 · 추가 모달
 //   상세/추가 UI: components/EmployeeDetailSlide · EmployeeAddModal
 //   필드·선택지 정의: utils/employeeFields
 //   다국어: hr.employees.* (locales/ko.json · zh.json)
@@ -47,10 +48,10 @@ const EmployeeManagement: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   // ============================================================
-  // 잠금 해제: 8자리 코드 검증
+  // 잠금 해제: 접근 코드 검증
   // ============================================================
   const handleVerifyCode = async () => {
-    if (codeInput.length !== 8) {
+    if (!isEmployeeCodeLength(codeInput)) {
       setLockError(t('hr.employees.lock.errLength'));
       return;
     }
@@ -179,13 +180,12 @@ const EmployeeManagement: React.FC = () => {
                 className={`em-lock-input ${lockError ? 'error' : ''}`}
                 value={codeInput}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/[^0-9]/g, '');
-                  if (val.length <= 8) setCodeInput(val);
+                  setCodeInput(toEmployeeCodeDigits(e.target.value));
                   setLockError('');
                 }}
                 onKeyDown={handleCodeKeyDown}
                 placeholder="••••••••"
-                maxLength={8}
+                maxLength={EMPLOYEE_CODE_MAX_LENGTH}
                 autoFocus
                 autoComplete="off"
               />
@@ -193,7 +193,7 @@ const EmployeeManagement: React.FC = () => {
               <button
                 className="em-lock-btn"
                 onClick={handleVerifyCode}
-                disabled={isVerifying || codeInput.length !== 8}
+                disabled={isVerifying || !isEmployeeCodeLength(codeInput)}
               >
                 {isVerifying ? t('hr.employees.lock.verifying') : t('hr.employees.lock.confirm')}
               </button>

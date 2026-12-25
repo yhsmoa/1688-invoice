@@ -5,10 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { NO_STATION, PC_NO_OPTIONS, getStationChoice, saveStationChoice, type StationChoice } from '../../lib/stationNo';
+import { EMPLOYEE_CODE_MAX_LENGTH, isEmployeeCodeLength } from '../../lib/employeeCodeRules';
 import './Login.css';
 
 // ============================================================
-// /login — 직원 코드(8자리) 로그인
+// /login — 직원 코드(숫자 8자리 이상 — lib/employeeCodeRules.ts) 로그인
 //
 //   이 사이트의 모든 화면·API 는 로그인해야 열린다 (middleware.ts).
 //   코드는 출퇴근·잠금 해제에 쓰는 것과 같은 직원 코드 — /api/auth/login 이 확인하고
@@ -16,7 +17,6 @@ import './Login.css';
 //   PC-NO(라벨 자리 번호)도 여기서 고른다 — 이 PC 에 기억해 다음 로그인 때 미리 골라 둔다 (lib/stationNo.ts)
 // ============================================================
 
-const CODE_LENGTH = 8;
 const HOME_PATH = '/';
 
 /** 이 사이트 안의 경로만 (외부 주소로 튀지 않게) */
@@ -43,7 +43,7 @@ const Login: React.FC = () => {
   useEffect(() => { setStation(getStationChoice()); }, []);
 
   const handleLogin = useCallback(async () => {
-    if (code.length !== CODE_LENGTH || submitting) return;
+    if (!isEmployeeCodeLength(code) || submitting) return;
     if (station === null) {
       setErrorKey('login.errStation');
       return;
@@ -94,11 +94,11 @@ const Login: React.FC = () => {
           type="password"
           inputMode="numeric"
           autoComplete="off"
-          maxLength={CODE_LENGTH}
+          maxLength={EMPLOYEE_CODE_MAX_LENGTH}
           value={code}
           autoFocus
           onChange={(e) => {
-            setCode(e.target.value.slice(0, CODE_LENGTH));
+            setCode(e.target.value.slice(0, EMPLOYEE_CODE_MAX_LENGTH));
             setErrorKey(null);
           }}
           onKeyDown={(e) => {
@@ -133,7 +133,7 @@ const Login: React.FC = () => {
         <button
           className="login-btn"
           onClick={handleLogin}
-          disabled={code.length !== CODE_LENGTH || submitting}
+          disabled={!isEmployeeCodeLength(code) || submitting}
         >
           {submitting ? t('login.submitting') : t('login.submit')}
         </button>

@@ -2,18 +2,21 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  EMPLOYEE_CODE_MAX_LENGTH,
+  isEmployeeCodeLength,
+  toEmployeeCodeDigits,
+} from '../../../../lib/employeeCodeRules';
 
 // ============================================================
 // 직원 코드 재설정 (직원 상세 슬라이드 · 보기 모드 아래)
-//   관리자가 직원의 8자리 코드를 다시 정한다 — 코드를 잊었거나 새어 나갔을 때.
+//   관리자가 직원의 코드(숫자 8자리 이상)를 다시 정한다 — 코드를 잊었거나 새어 나갔을 때.
 //   PUT /api/hr/employees/[id]/code (직원관리 잠금 해제가 있어야 통과 — middleware.ts)
 //   본인이 바꾸는 창은 component/ChangeCodeModal.tsx
 //
 //   지금 코드는 화면에 보여 주지 않는다. 새 코드는 입력하는 동안에도 가려진다(type=password).
 //   저장하면 그 직원은 다음 로그인 · 출퇴근부터 새 코드를 써야 한다 — 누르기 전에 확인을 받는다.
 // ============================================================
-
-const CODE_LENGTH = 8;
 
 /** 서버 응답 code → 번역 키 (모르는 값은 errServer) */
 const ERROR_KEYS: Record<string, string> = {
@@ -25,9 +28,6 @@ const ERROR_KEYS: Record<string, string> = {
   WRONG_CURRENT: 'hr.employees.codeReset.errNotFound',
   HR_LOCKED: 'hr.employees.codeReset.errLocked',
 };
-
-/** 숫자만 · 최대 8자리 */
-const toCodeInput = (raw: string) => raw.replace(/\D/g, '').slice(0, CODE_LENGTH);
 
 interface EmployeeCodeResetProps {
   employeeId: string;
@@ -51,7 +51,7 @@ const EmployeeCodeReset: React.FC<EmployeeCodeResetProps> = ({ employeeId, emplo
     setSaving(false);
   }, [employeeId]);
 
-  const isFilled = newCode.length === CODE_LENGTH && confirmCode.length === CODE_LENGTH;
+  const isFilled = isEmployeeCodeLength(newCode) && isEmployeeCodeLength(confirmCode);
 
   const showError = (key: string) => {
     setMessageKey(key);
@@ -100,12 +100,12 @@ const EmployeeCodeReset: React.FC<EmployeeCodeResetProps> = ({ employeeId, emplo
       type="password"
       inputMode="numeric"
       autoComplete="new-password"
-      maxLength={CODE_LENGTH}
+      maxLength={EMPLOYEE_CODE_MAX_LENGTH}
       placeholder={t(placeholderKey)}
       value={value}
       disabled={saving}
       onChange={(e) => {
-        onChange(toCodeInput(e.target.value));
+        onChange(toEmployeeCodeDigits(e.target.value));
         setMessageKey(null);
       }}
       onKeyDown={(e) => {
