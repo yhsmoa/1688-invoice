@@ -103,6 +103,8 @@ Login (required in production): `SESSION_SECRET` (32+ chars) signs the login coo
 
 Optional (only for the mobile wow box split, `lib/rocketWow.ts`): `ROCKET_URL` (immongRK_scan server address), `WOW_SERVICE_KEY` (shared key, 32+ chars, same value as the rocket server's env of the same name). When either is absent the split request is refused with a settings error; nothing else is affected.
 
+Optional (only for the 개선 요청 챗봇 button, `lib/reqbot.ts`): `REQBOT_URL` (request-chatbot server address), `REQBOT_SECRET` (shared key, 32+ chars, same value as that server's `SITE_INVOICE_SECRET`). When either is absent `/api/reqbot/token` answers 503 and the button never appears; nothing else is affected. The chat UI itself lives in the separate **request-chatbot** service and is shown in an iframe; this repo only holds the button loader (`public/scripts/reqbot-loader.js`, a shared file whose source is the request-chatbot repo's `embed/` — don't edit it here), `component/RequestChat.tsx` (mounted in `app/layout.tsx`) and the token route `app/api/reqbot/token`. The token format must match request-chatbot's `src/token.js`.
+
 ## From `.cursor/rules/cursor-main-rule.mdc`
 
 - Don't add features beyond what was requested.

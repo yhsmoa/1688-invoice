@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import { LanguageProvider } from '../contexts/LanguageContext'
 import { SidebarProvider } from '../contexts/SidebarContext'
+import RequestChat from '../component/RequestChat'
 
 export default function RootLayout({
   children,
@@ -29,6 +30,8 @@ export default function RootLayout({
         <LanguageProvider>
           <SidebarProvider>
             {children}
+            {/* 개선 요청 챗봇 버튼 — 로그인 화면 · 모바일 작업 화면에는 생기지 않는다 */}
+            <RequestChat />
           </SidebarProvider>
         </LanguageProvider>
       </body>
