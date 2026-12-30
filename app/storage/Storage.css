@@ -145,14 +145,37 @@
   color: #6b7280;
 }
 
-.storage-card.is-warn {
-  background: #fffbeb;
-  border-color: #fcd34d;
+/* ── [쉽먼트 요청] 카드 — 누르면 요청 상품만 보인다. 미처리가 있으면 노란색으로 깜빡인다 ── */
+.storage-card--button {
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.storage-card--button:disabled { cursor: default; }
 
 .storage-card.is-request {
-  background: #f5f3ff;
-  border-color: #c4b5fd;
+  background: #fde047;
+  border-color: #eab308;
+  animation: storage-request-blink 1s ease-in-out infinite;
+}
+.storage-card.is-request .storage-card-label,
+.storage-card-hint { color: #713f12; }
+.storage-card-hint { font-size: 11px; }
+
+/* 요청만 보는 중 — 이미 확인했으므로 깜빡임을 멈추고 테두리로 켜짐을 보여 준다 */
+.storage-card.is-request.is-active {
+  animation: none;
+  box-shadow: 0 0 0 2px #a16207;
+}
+
+@keyframes storage-request-blink {
+  0%, 100% { background: #fde047; border-color: #eab308; }
+  50%      { background: #fffbeb; border-color: #fde68a; }
+}
+
+/* 움직임을 줄이도록 설정한 기기에서는 노란색만 보여 준다 */
+@media (prefers-reduced-motion: reduce) {
+  .storage-card.is-request { animation: none; }
 }
 
 /* ── 고객 쉽먼트 요청 배지 (재고 표) / 카드 (담기 모달) ── */

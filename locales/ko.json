@@ -100,6 +100,7 @@
     "orderStats": "주문 통계",
     "orderCancel": "주문취소",
     "wowWork": "와우출고 작업",
+    "directWork": "다이렉트 X 출고 작업",
     "putawayWork": "재고 배치"
   },
   "orderSearch": {
@@ -1650,7 +1651,9 @@
       "label": "쉽먼트 요청",
       "summary": "{{qty}}개 · {{type}} {{detail}} · {{at}}",
       "badge": "요청 {{qty}} · {{type}} {{detail}}",
-      "doneBadge": "처리완료"
+      "doneBadge": "처리완료",
+      "showOnly": "눌러서 요청 상품만 보기",
+      "showAll": "눌러서 전체 보기"
     },
     "adjust": {
       "title": "재고 수량 수정",
@@ -2187,6 +2190,25 @@
         "confirmText": "{{label}} 에 {{stay}}개를 남기고,\n{{move}}개(카드 {{cards}}장)를 새 박스로 넘깁니다.\n\n새 박스 번호는 만든 뒤에 알려 드립니다.\n만든 뒤에는 되돌릴 수 없습니다.",
         "needSize": "새 박스 크기를 골라 주세요."
       }
+    },
+    "workCount": "{{count}}건",
+    "directDesc": "쉽먼트 요청 상품 찾기 → X 박스에 담기",
+    "direct": {
+      "empty": "담을 요청이 없습니다.",
+      "summary": "요청 {{count}}건 · {{qty}}개",
+      "requestQty": "요청",
+      "pickTitle": "X 박스에 담기",
+      "pickFrom": "꺼낼 위치 · 수량",
+      "box": "담을 X 박스",
+      "noBox": "열린 X 박스가 없습니다. [+ 새 박스] 로 만드세요.",
+      "notXBox": "{{box}} 은(는) X 박스가 아니라 여기에 담을 수 없습니다.",
+      "submit": "{{box}} 에 {{qty}}개 담기",
+      "needQty": "꺼낼 수량을 넣어 주세요",
+      "done": "{{box}} 에 {{qty}}개 담았습니다.",
+      "alreadyDone": "이미 처리된 요청입니다. 목록을 새로 받았습니다.",
+      "lessTitle": "요청보다 적게 담습니다",
+      "lessText": "요청 {{req}}개 중 {{qty}}개만 담습니다.\n담으면 이 요청은 끝나고, 모자란 수량은 다시 요청받아야 합니다.",
+      "lessYes": "이대로 담기"
     },
     "putawayDesc": "주문번호 라벨 촬영 → 위치 · 수량 입력 → 배치",
     "numpad": {

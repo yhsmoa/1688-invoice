@@ -118,10 +118,11 @@
   line-height: 1;
 }
 
-/* 박스명 왼쪽, 크기 오른쪽 — 한 줄 */
+/* 박스명 왼쪽, 크기 오른쪽 — 한 줄 (폰처럼 좁으면 크기가 아랫줄로) */
 .box-create-preview-body {
   flex: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;

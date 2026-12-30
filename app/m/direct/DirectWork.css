@@ -1,0 +1,77 @@
+/* ============================================================ */
+/* /m/direct — 다이렉트 X 출고 작업 (모바일)                        */
+/*   공용 모양은 ../Mobile.css, 상품 줄 · 담기 화면 틀 · 박스 단추는  */
+/*   ../putaway/Putaway.css 를 같이 쓴다                            */
+/*   이 파일 : 줄의 꺼낼 위치 · 위치별 수량 줄                       */
+/* ============================================================ */
+
+/* ── 목록 줄 — 꺼낼 위치 (가장 먼저 보고 찾아가는 값) ── */
+.mdir-locs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mdir-loc {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: #17161a;
+  color: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 900;
+}
+.mdir-loc.is-none {
+  background: #fef2f2;
+  color: #b91c1c;
+  font-family: inherit;
+  font-size: 13px;
+}
+.mput-row:disabled { opacity: 0.6; cursor: default; }
+
+/* ── 담기 화면 — 위치별 수량 줄 (위치 · − 수량 +) ── */
+.mdir-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1.5px solid #e4e3ea;
+  border-radius: 14px;
+  background: #fff;
+  color: #17161a;
+}
+.mdir-cell-loc {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mdir-cell-loc b {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 900;
+}
+.mdir-cell-loc small { font-size: 12px; font-weight: 700; color: #6b6a72; }
+.mdir-step {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid #e4e3ea;
+  border-radius: 14px;
+  background: #fff;
+  color: #17161a;
+  font: inherit;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mdir-step:active { background: #f1f0f5; }
+.mdir-step:disabled { opacity: 0.35; }
+.mdir-cell-qty {
+  min-width: 44px;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}

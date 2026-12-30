@@ -40,6 +40,11 @@ interface StorageContextValue {
   wow: Rows<WowLine>;
   /** 고객 쉽먼트 요청 — 미처리 + 24h 내 완료 */
   requests: StorageRequest[];
+  /** 미처리 쉽먼트 요청 수 (지금 사업자 탭 범위) */
+  requestedCount: number;
+  /** [재고] 를 요청 상품만으로 거르는 중 — 요약 카드 [쉽먼트 요청] 을 누르면 켜지고, 미처리가 없으면 저절로 꺼진다 */
+  requestedOnly: boolean;
+  setRequestedOnly: (on: boolean) => void;
   /** 와우출고 신규 박스 수 — 사업자 id → 수, '' = 전체 (사업자 탭 배지용, 탭 선택과 무관) */
   wowNewCount: Record<string, number>;
   reloadAll: () => void;
@@ -61,6 +66,7 @@ export const StorageProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [tab, setTabState] = useState('');
   const [worker, setWorkerState] = useState('');
+  const [requestedOnlyOn, setRequestedOnly] = useState(false);
 
   // ── 마운트 후 sessionStorage 복원 (SSR 단계에서는 window 없음) ──
   useEffect(() => {
@@ -119,6 +125,14 @@ export const StorageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return out;
   }, [wow.rows]);
 
+  // ── 미처리 쉽먼트 요청 수 — 다 처리했으면 요청만 보기를 끈다 (남겨 두면 다음 요청이 왔을 때 목록이 갑자기 걸러진다) ──
+  const requestedCount = useMemo(
+    () => requests.rows.filter((q) => q.status === 'REQUESTED' && (!tab || q.user_id === tab)).length,
+    [requests.rows, tab]
+  );
+  const requestedOnly = requestedOnlyOn && requestedCount > 0;
+  useEffect(() => { if (requestedCount === 0) setRequestedOnly(false); }, [requestedCount]);
+
   const value = useMemo<StorageContextValue>(() => {
     const inTab = <T extends { user_id: string }>(rows: T[]) => (tab ? rows.filter((r) => r.user_id === tab) : rows);
     return {
@@ -127,6 +141,7 @@ export const StorageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       stock: { rows: inTab(stock.rows), loading: stock.loading, loadError: stock.loadError },
       wow: { rows: inTab(wow.rows), loading: wow.loading, loadError: wow.loadError },
       requests: inTab(requests.rows),
+      requestedCount, requestedOnly, setRequestedOnly,
       wowNewCount,
       reloadAll,
     };
@@ -135,7 +150,7 @@ export const StorageProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pending.rows, pending.loading, pending.loadError,
     stock.rows, stock.loading, stock.loadError,
     wow.rows, wow.loading, wow.loadError,
-    requests.rows,
+    requests.rows, requestedCount, requestedOnly,
     wowNewCount,
     reloadAll,
   ]);

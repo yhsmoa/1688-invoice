@@ -18,6 +18,7 @@ import './Stock.css';
 // [재고] — 위치별 재고 → 쉽먼트 / 위치 이동
 //
 //   · 검색: 상품명 · 옵션 · 중국어옵션 · 바코드 · 주문번호 · 위치 — [검색] 을 눌렀을 때만 거른다 (SearchBox)
+//   · 위쪽 요약 카드 [쉽먼트 요청] 을 누르면 미처리 요청이 있는 상품만 남긴다 (검색과 같이 걸린다)
 //   · 체크 → [쉽먼트] (여러 칸·여러 상품 가능, 한 사업자만) / [위치 이동] · [수량 수정] (1칸만)
 //     체크는 검색을 바꿔도 남는다 (상품을 하나씩 찾아 모아서 쉽먼트) — 화면에 안 보이는 체크는 안내에 수를 적는다
 //     음수 칸(원장 이상)은 [수량 수정] 으로만 고칠 수 있다 — 체크는 되지만 [위치 이동] · [쉽먼트] 는 막는다
@@ -27,7 +28,7 @@ import './Stock.css';
 // ============================================================
 const Stock: React.FC = () => {
   const { t } = useTranslation();
-  const { tab, stock, requests, reloadAll } = useStorage();
+  const { tab, stock, requests, requestedOnly, reloadAll } = useStorage();
 
   /** 적용된 검색어 — 치는 중인 글자는 SearchBox 안에만 있다 */
   const [search, setSearch] = useState('');
@@ -51,15 +52,22 @@ const Stock: React.FC = () => {
     });
   }, [stock.rows]);
 
+  // ── 요청 상품만 보기 ──
+  const inScope = useMemo(() => {
+    if (!requestedOnly) return stock.rows;
+    const requested = new Set(requests.filter((q) => q.status === 'REQUESTED').map((q) => q.product_id));
+    return stock.rows.filter((r) => requested.has(r.product_id));
+  }, [stock.rows, requests, requestedOnly]);
+
   // ── 검색 ──
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    if (!q) return stock.rows;
-    return stock.rows.filter((r) =>
+    if (!q) return inScope;
+    return inScope.filter((r) =>
       [r.location_code, r.product_no, r.item_no, r.item_name, r.option_name, r.china_option1, r.china_option2, r.barcode]
         .some((v) => v?.toLowerCase().includes(q))
     );
-  }, [stock.rows, search]);
+  }, [inScope, search]);
 
   const checkedRows = useMemo(
     () => stock.rows.filter((r) => checked.has(stockKey(r))),
@@ -175,7 +183,7 @@ const Stock: React.FC = () => {
       ) : stock.loading && stock.rows.length === 0 ? (
         <div className="storage-empty">{t('storage.loading')}</div>
       ) : filtered.length === 0 ? (
-        <div className="storage-empty">{search ? t('storage.stock.noMatch') : t('storage.stock.empty')}</div>
+        <div className="storage-empty">{search || requestedOnly ? t('storage.stock.noMatch') : t('storage.stock.empty')}</div>
       ) : (
         <StockTable
           rows={filtered}

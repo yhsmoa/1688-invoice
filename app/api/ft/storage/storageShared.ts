@@ -38,6 +38,9 @@ const STORAGE_ERROR_MESSAGE: Record<string, string> = {
   PICK_ITEM_INVALID: '쉽먼트로 보낼 수 없는 상품입니다. (보관 해제 또는 완료된 주문)',
   PICK_BOX_NOT_OPEN: '박스가 이미 출고되었거나 다른 사용자의 박스입니다.',
   PICK_INVALID_QTY: '꺼낼 수량이 위치 재고보다 많거나 올바르지 않습니다.',
+  // ── 고객 쉽먼트 요청 담기 (supabase/storage/024_storage_request_pick.sql) ──
+  REQUEST_NOT_OPEN: '이미 처리됐거나 취소된 요청입니다. 새로고침 후 확인하세요.',
+  REQUEST_OVER_QTY: '요청 수량보다 많이 담을 수 없습니다.',
   STOCK_TYPE_REQUIRED: '쉽먼트 타입(COUPANG / PERSONAL / DIRECT)을 정해 주세요.',
   STOCK_SIZE_REQUIRED: 'COUPANG 은 쿠팡 사이즈(Small / Medium / Large)가 필요합니다.',
   STOCK_PERSONAL_NO_REQUIRED: 'PERSONAL 은 개인 주문번호가 필요합니다.',

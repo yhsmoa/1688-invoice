@@ -100,6 +100,7 @@
     "orderStats": "订单统计",
     "orderCancel": "订单取消",
     "wowWork": "WOW出库作业",
+    "directWork": "DIRECT X 出库作业",
     "putawayWork": "库存上架"
   },
   "orderSearch": {
@@ -1645,7 +1646,9 @@
       "label": "出货请求",
       "summary": "{{qty}}个 · {{type}} {{detail}} · {{at}}",
       "badge": "请求 {{qty}} · {{type}} {{detail}}",
-      "doneBadge": "已处理"
+      "doneBadge": "已处理",
+      "showOnly": "点击只看请求商品",
+      "showAll": "点击查看全部"
     },
     "adjust": {
       "title": "修改库存数量",
@@ -2182,6 +2185,25 @@
         "confirmText": "{{label}} 留下 {{stay}}件，\n{{move}}件（卡片 {{cards}}张）转到新箱子。\n\n新箱号创建后会告诉您。\n创建后无法撤销。",
         "needSize": "请选择新箱子的尺寸。"
       }
+    },
+    "workCount": "{{count}}件",
+    "directDesc": "找出货请求商品 → 装入X箱",
+    "direct": {
+      "empty": "没有需要装箱的请求。",
+      "summary": "请求 {{count}}单 · {{qty}}件",
+      "requestQty": "请求",
+      "pickTitle": "装入X箱",
+      "pickFrom": "取货库位 · 数量",
+      "box": "要装入的X箱",
+      "noBox": "没有打开的X箱。请点[+ 新箱子]创建。",
+      "notXBox": "{{box}} 不是X箱，不能装在这里。",
+      "submit": "装入 {{box}} · {{qty}}件",
+      "needQty": "请输入取货数量",
+      "done": "已装入 {{box}} · {{qty}}件。",
+      "alreadyDone": "该请求已处理。列表已刷新。",
+      "lessTitle": "装箱数量少于请求数量",
+      "lessText": "请求 {{req}}件，只装 {{qty}}件。\n装箱后该请求即结束，不足的数量需要客户重新请求。",
+      "lessYes": "就这样装箱"
     },
     "putawayDesc": "拍订单号标签 → 输入库位 · 数量 → 上架",
     "numpad": {

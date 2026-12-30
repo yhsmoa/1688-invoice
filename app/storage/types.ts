@@ -123,6 +123,53 @@ export interface StorageRequest {
 }
 
 // ============================================================
+// 다이렉트 X 출고 작업 (/m/direct ↔ /api/ft/storage/requests/direct)
+// ============================================================
+
+/** 꺼낼 수 있는 위치 — qty 는 와우출고에 잡힌 수량을 뺀 값 */
+export interface DirectRequestCell {
+  location_id: string;
+  location_code: string;
+  qty: number;
+}
+
+/** 목록 한 줄 = 미처리 다이렉트 요청 하나 */
+export interface DirectRequest extends StorageProductInfo {
+  request_id: string;
+  /** 요청 수량 */
+  qty: number;
+  requested_by: string | null;
+  requested_at: string;
+  /** 먼저 넣은 위치부터 (빈 배열 = 꺼낼 재고 없음) */
+  cells: DirectRequestCell[];
+}
+
+/** 열린 X 박스 */
+export interface DirectBox {
+  id: string;
+  user_id: string;
+  box_code: string;
+  type: string | null;
+  no: string | null;
+  size: string | null;
+  /** 와우출고 마킹 상자 — 여기에는 담을 수 없다 */
+  is_wow: boolean;
+}
+
+export interface DirectWork {
+  requests: DirectRequest[];
+  boxes: DirectBox[];
+}
+
+/** 모바일 홈 메뉴의 남은 작업 수 (/api/ft/storage/work-counts) */
+export interface StorageWorkCounts {
+  /** 와우출고 작업할 박스 */
+  wow: number;
+  /** 다이렉트 X 미처리 요청 */
+  direct: number;
+}
+
+// ============================================================
 // 와우출고 — 줄 1개 (ft_wow_items + 와우 박스 + 마킹 상자)
 //   box_id NULL = 박스 미정 (예약만, 담을 수 없다)
 // ============================================================
