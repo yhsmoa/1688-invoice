@@ -68,11 +68,24 @@
 }
 
 .oa-table thead th {
-  height: 32px;
+  height: 44px;
   font-size: 12px;
   font-weight: 500;
   color: #777;
   white-space: nowrap;
+}
+
+/* ── 머리글 두 줄 — 날짜(월/일) 아래에 N일째 ── */
+.oa-date,
+.oa-day {
+  display: block;
+  line-height: 1.35;
+}
+
+.oa-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
 }
 
 .oa-table tbody tr:last-child th,
@@ -126,14 +139,16 @@
   color: #ccc;
 }
 
-/* ── 일수별 색 — 제목(N일째)과 숫자 (기준: lib/orderAging agingTone) ── */
+/* ── 일수별 색 — 제목(날짜 · N일째)과 숫자 (기준: lib/orderAging agingTone) ── */
 .oa-table thead .oa-warn,
+.oa-warn .oa-date,
 .oa-warn .oa-items,
 .oa-warn .oa-qty {
   color: #ca8a04;
 }
 
 .oa-table thead .oa-alert,
+.oa-alert .oa-date,
 .oa-alert .oa-items,
 .oa-alert .oa-qty {
   color: #dc2626;

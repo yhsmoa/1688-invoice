@@ -1,11 +1,12 @@
 import { deliveryPhase } from './deliveryPhase';
-import { toKstDate } from './periodBucket';
+import { addDays, toKstDate } from './periodBucket';
 
 // ============================================================
 // 홈 — 진행 중 상품의 경과일 집계 (사업자별)
 //   조회 : app/api/ft/order-aging/orderAgingShared.ts (서버 전용)
 //   API  : app/api/ft/order-aging/route.ts (칸별 건수) · order-aging/items/route.ts (칸 하나의 상품 목록)
 //   화면 : component/OrderAgingBoard.tsx (홈 표) → 숫자 클릭 → /order-status-v2 (그 상품만 표시)
+//          표 머리글의 날짜는 API 가 함께 돌려주는 집계 기준일(base_date)에서 센다 → 건수와 날짜가 같은 기준
 //
 //   건수와 목록은 같은 분류(classifyAging)에서 나온다 → 홈 숫자와 열린 목록이 어긋나지 않는다.
 //
@@ -31,7 +32,7 @@ import { toKstDate } from './periodBucket';
 // ============================================================
 
 // ── 홈에 보여 주는 사업자 (ft_users.user_code) — 표시 순서는 ft_users.display_order ──
-export const AGING_USER_CODES: readonly string[] = ['BZ', 'BO', 'BR'];
+export const AGING_USER_CODES: readonly string[] = ['BZ', 'BO', 'BR', 'HI', 'MB'];
 
 /** 이 일수부터는 'N일 이상' 한 칸으로 묶는다 */
 export const AGING_MAX_DAY = 14;
@@ -86,6 +87,8 @@ export interface UserAging {
 export interface OrderAgingResponse {
   success: boolean;
   error?: string;
+  /** 집계 기준일 (한국 날짜 YYYY-MM-DD) = 0일째 */
+  base_date?: string;
   data?: UserAging[];
 }
 
@@ -129,6 +132,12 @@ const addCell = (cell: AgingCell, qty: number): void => {
   cell.qty += qty;
 };
 
+/** 집계 기준일 — 그 시각의 한국 날짜 (YYYY-MM-DD) */
+export const agingBaseDate = (now: Date): string => toKstDate(now.toISOString());
+
+/** N일째 칸의 날짜 (YYYY-MM-DD) — 마지막 칸(AGING_MAX_DAY)은 그 날과 그 이전 */
+export const agingDayDate = (baseDate: string, day: number): string => addDays(baseDate, -day);
+
 /** 한국 날짜로 며칠 지났는지 — 시각 차이로 음수가 되면 0 */
 const elapsedDays = (sinceIso: string, today: string): number =>
   Math.max(0, Math.round((Date.parse(today) - Date.parse(toKstDate(sinceIso))) / DAY_MS));
@@ -154,7 +163,7 @@ export function classifyAging(
   stockLines: AgingStockLine[],
   now: Date,
 ): AgingEntry[] {
-  const today = toKstDate(now.toISOString());
+  const today = agingBaseDate(now);
 
   // ── 입고 · 취소/반품 (상품 행 기준) ──
   const arrivedQty = new Map<string, number>();
